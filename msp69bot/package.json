@@ -1,0 +1,13 @@
+{
+  "name": "msp69bot",
+  "version": "1.0.0",
+  "description": "Twitch chat bot for moderation (banwords), timed ads, custom commands, and file logging",
+  "main": "bot.js",
+  "scripts": {
+    "start": "node bot.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "tmi.js": "^1.8.5"
+  }
+}

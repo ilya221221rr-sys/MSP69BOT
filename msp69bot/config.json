@@ -1,0 +1,25 @@
+{
+  "banAction": "timeout",
+  "timeoutSeconds": 600,
+  "banReason": "Запрещённое слово (автомодерация msp69bot)",
+  "exemptMods": true,
+  "aiEnabled": true,
+  "banwords": [
+    "пример_банворда_1",
+    "пример_банворда_2"
+  ],
+  "adEnabled": true,
+  "adIntervalMinutes": 15,
+  "ads": [
+    "Подписывайтесь на наш Telegram: https://t.me/your_channel",
+    "Залетайте в Discord-сервер, чтобы не пропускать анонсы стримов!",
+    "Понравился стрим? Не забудь нажать Отслеживать (Follow)!"
+  ],
+  "commands": {
+    "!tg": "Наш Telegram: https://t.me/your_channel",
+    "!socials": "TG: https://t.me/your_channel | Discord: https://discord.gg/your_server",
+    "!discord": "Наш Discord: https://discord.gg/your_server",
+    "!ping": "Бот msp69bot в сети и работает!",
+    "!help": "Доступные команды: !tg, !socials, !discord, !ping"
+  }
+}
