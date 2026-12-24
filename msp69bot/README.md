@@ -87,6 +87,8 @@ lib/ai.js           — ИИ-модерация OpenRouter (очередь + к�
 lib/timers.js       — планировщик таймеров
 lib/state.js        — локальное состояние (атомарно, с дебаунсом)
 lib/queue.js        — очередь исходящих сообщений (рейт-лимит Twitch)
+../docs/index.html  — копия панели в корне репозитория для GitHub Pages (Settings → Pages: main /docs);
+                      канонический источник панели — docs/index.html внутри msp69bot/, копии обновлять вместе
 simulate.js         — оффлайн-демо: фейковый чат через всю логику (npm run simulate)
 test/*.test.js      — юнит-тесты (npm test, node:test, 26 тестов)
 supabase/schema.sql — SQL таблиц и RLS-политик
