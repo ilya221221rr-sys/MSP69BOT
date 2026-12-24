@@ -24,6 +24,9 @@ const DEFAULT_CONFIG = {
     {
       name: 'Соцсети',
       enabled: true,
+      onlineMinutes: 15,
+      offlineMinutes: 30,
+      chatLines: 10,
       intervalMinutes: 15,
       minMessages: 10,
       messages: [
@@ -77,6 +80,17 @@ const DEFAULT_CONFIG = {
     message: 'Добро пожаловать на стрим, $(user)! 👋',
   },
   features: { giveaway: true, poll: true, gamble: true },
+  // Розыгрыш: сообщения синхронизируются с чатом. Переменные: $(prize) $(count) $(user) $(winner) $(reward)
+  giveaway: {
+    enabled: true,
+    rewardPoints: 500,
+    announceEveryMinutes: 3,
+    startMessage: '🎁 РОЗЫГРЫШ! Приз: $(prize). Напишите !join, чтобы участвовать! Победитель получит $(reward) монет!',
+    joinMessage: '@$(user), вы участвуете в розыгрыше «$(prize)»! Всего участников: $(count). Удачи! 🍀',
+    syncMessage: '🎁 Розыгрыш «$(prize)» ещё идёт! Участников уже: $(count). Чтобы участвовать, напишите !join в чат!',
+    winnerMessage: '🎉 Победитель розыгрыша «$(prize)» — @$(winner)! Участников было: $(count). Приз и $(reward) монет у его обладателя!',
+    noParticipantsMessage: '🎁 Розыгрыш «$(prize)» завершён: участников не было. В следующий раз обязательно поучаствуйте — просто напишите !join!',
+  },
 };
 
 function isPlainObject(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
@@ -103,11 +117,32 @@ function mergeConfig(raw) {
       cfg.timers = [{
         name: 'Реклама (legacy)',
         enabled: Boolean(cfg.adEnabled),
+        onlineMinutes: Number(cfg.adIntervalMinutes) || 15,
+        offlineMinutes: Number(cfg.adIntervalMinutes) || 15,
+        chatLines: 0,
         intervalMinutes: Number(cfg.adIntervalMinutes) || 15,
         minMessages: 0,
         messages: [...cfg.ads],
       }];
     }
+  }
+  // Нормализуем таймеры к полям v2.1 (онлайн/офлайн/линий чата), сохраняя legacy-алиасы
+  if (Array.isArray(cfg.timers)) {
+    cfg.timers = cfg.timers.map((t) => {
+      if (!isPlainObject(t)) return t;
+      const online = Number(t.onlineMinutes ?? t.intervalMinutes) || 15;
+      const offlineRaw = t.offlineMinutes ?? t.onlineMinutes ?? t.intervalMinutes;
+      const offline = offlineRaw === undefined || offlineRaw === null ? online : Math.max(0, Number(offlineRaw) || 0);
+      const lines = Math.max(0, Number(t.chatLines ?? t.minMessages) || 0);
+      return {
+        ...t,
+        onlineMinutes: Math.max(1, online),
+        offlineMinutes: offline,
+        chatLines: lines,
+        intervalMinutes: Math.max(1, online),
+        minMessages: lines,
+      };
+    });
   }
   if (!isPlainObject(cfg.commands)) { cfg.commands = {}; warnings.push('commands не объект — сброшено'); }
   if (!Array.isArray(cfg.banwords)) { cfg.banwords = []; warnings.push('banwords не массив — сброшено'); }
@@ -121,6 +156,14 @@ function mergeConfig(raw) {
   if (!isPlainObject(cfg.welcome)) cfg.welcome = JSON.parse(JSON.stringify(DEFAULT_CONFIG.welcome));
   if (!isPlainObject(cfg.antiRaid)) cfg.antiRaid = JSON.parse(JSON.stringify(DEFAULT_CONFIG.antiRaid));
   if (!isPlainObject(cfg.features)) cfg.features = { giveaway: true, poll: true, gamble: true };
+  if (!isPlainObject(cfg.giveaway)) cfg.giveaway = JSON.parse(JSON.stringify(DEFAULT_CONFIG.giveaway));
+  if (raw && isPlainObject(raw.features) && typeof raw.features.giveaway === 'boolean') {
+    cfg.giveaway.enabled = raw.features.giveaway;
+  } else if (raw && isPlainObject(raw.giveaway) && typeof raw.giveaway.enabled === 'boolean') {
+    cfg.features.giveaway = raw.giveaway.enabled;
+  }
+  cfg.giveaway.rewardPoints = Math.max(0, Number(cfg.giveaway.rewardPoints) || 0);
+  cfg.giveaway.announceEveryMinutes = Math.max(0, Number(cfg.giveaway.announceEveryMinutes) || 0);
   cfg.exemptUsers = (Array.isArray(cfg.exemptUsers) ? cfg.exemptUsers : []).map((u) => String(u).toLowerCase().trim()).filter(Boolean);
   cfg.version = 2;
   return { config: cfg, warnings };
@@ -145,24 +188,38 @@ function saveConfigFile(path, config) {
 }
 
 // Эффективные таймеры с учётом legacy ads/adEnabled.
+// Поля: onlineMinutes (интервал в онлайне), offlineMinutes (в офлайне, 0 = не постить офлайн),
+// chatLines — сколько строк чата должно пройти с прошлого срабатывания.
+// Legacy-алиасы intervalMinutes/minMessages заполняются теми же значениями.
 function effectiveTimers(config) {
   let timers = Array.isArray(config.timers) ? config.timers.filter((t) => t && Array.isArray(t.messages) && t.messages.length) : [];
   if (!timers.length && Array.isArray(config.ads) && config.ads.length) {
+    const mins = Number(config.adIntervalMinutes) || 15;
     timers = [{
       name: 'Реклама (legacy)',
       enabled: Boolean(config.adEnabled),
-      intervalMinutes: Number(config.adIntervalMinutes) || 15,
-      minMessages: 0,
+      onlineMinutes: mins,
+      offlineMinutes: mins,
+      chatLines: 0,
       messages: config.ads,
     }];
   }
-  return timers.map((t, i) => ({
-    name: String(t.name || `Таймер ${i + 1}`),
-    enabled: t.enabled !== false,
-    intervalMinutes: Math.max(1, Number(t.intervalMinutes) || 15),
-    minMessages: Math.max(0, Number(t.minMessages) || 0),
-    messages: t.messages.map(String),
-  }));
+  return timers.map((t, i) => {
+    const online = Math.max(1, Number(t.onlineMinutes ?? t.intervalMinutes) || 15);
+    const offlineRaw = t.offlineMinutes ?? t.onlineMinutes ?? t.intervalMinutes;
+    const offline = offlineRaw === undefined || offlineRaw === null ? online : Math.max(0, Number(offlineRaw) || 0);
+    const lines = Math.max(0, Number(t.chatLines ?? t.minMessages) || 0);
+    return {
+      name: String(t.name || `Таймер ${i + 1}`),
+      enabled: t.enabled !== false,
+      onlineMinutes: online,
+      offlineMinutes: offline,
+      chatLines: lines,
+      intervalMinutes: online,
+      minMessages: lines,
+      messages: t.messages.map(String),
+    };
+  });
 }
 
 module.exports = { DEFAULT_CONFIG, mergeConfig, loadConfigFile, saveConfigFile, effectiveTimers, deepMerge };

@@ -78,6 +78,12 @@
     .tab.active { display: block; }
     .toast { position: fixed; bottom: 20px; right: 20px; background: #1f1f23; border: 1px solid var(--accent); color: var(--text); padding: 10px 16px; border-radius: 10px; font-size: 13px; display: none; box-shadow: 0 10px 30px rgba(0,0,0,0.4); z-index: 50; }
     .json-box { width: 100%; min-height: 280px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; line-height: 1.5; }
+    .timer-table td { vertical-align: middle; }
+    .timer-msg { max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .timer-row.off td { opacity: .55; }
+    .icon-btn { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 16px; padding: 4px 8px; }
+    .icon-btn:hover { color: var(--text); }
+    .timer-detail { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
     code { background: var(--panel-2); padding: 1px 6px; border-radius: 5px; font-size: 12.5px; }
     .timer-card { border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin-bottom: 12px; background: var(--bg); }
     @media (max-width: 780px) {
@@ -112,7 +118,7 @@
         <button class="nav-btn" data-tab="commands">💬 Команды</button>
         <button class="nav-btn" data-tab="moderation">🛡️ Модерация</button>
         <button class="nav-btn" data-tab="timers">⏱️ Таймеры</button>
-        <button class="nav-btn" data-tab="points">🪙 Очки и приведы</button>
+        <button class="nav-btn" data-tab="points">🪙 Очки и розыгрыши</button>
         <button class="nav-btn" data-tab="import">⚡ StreamElements</button>
         <button class="nav-btn" data-tab="export">📥 config.json</button>
         <div class="sync-status">
@@ -189,7 +195,7 @@
           </div>
           <div class="card">
             <h2>Список команд</h2>
-            <table><thead><tr><th>Команда</th><th>Ответ</th><th style="width:110px">Действие</th></tr></thead><tbody id="commandsTable"></tbody></table>
+            <table><thead><tr><th style="width:52px">Вкл</th><th>Команда</th><th>Ответ</th><th style="width:110px">Действие</th></tr></thead><tbody id="commandsTable"></tbody></table>
           </div>
         </section>
 
@@ -257,19 +263,32 @@
 
         <section class="tab" id="tab-timers">
           <div class="card">
-            <h2>Таймеры (Nightbot-style)</h2>
-            <p class="hint">Таймер срабатывает по истечении интервала И только если в чате были сообщения (активный чат — чтобы не постить рекламу в пустоту). Поле «мин. сообщений» — сколько сообщений чата должно пройти с прошлого срабатывания. Сообщения таймера — по одному в строке, бот ротирует их по кругу. Ручной запуск: <code>!timer run &lt;имя&gt;</code> (модераторы).</p>
-            <div id="timersList"></div>
-          </div>
-          <div class="card">
-            <h2>Добавить таймер</h2>
-            <div class="row">
-              <input type="text" id="timerName" placeholder="Название, напр. Соцсети" style="max-width:220px" />
-              <input type="number" id="timerInterval" placeholder="Интервал, мин" min="1" max="240" style="max-width:150px" />
-              <input type="number" id="timerMinMsgs" placeholder="Мин. сообщений" min="0" max="500" style="max-width:160px" />
+            <div class="row" style="justify-content:space-between;margin-bottom:6px">
+              <h2 style="margin:0">Таймеры</h2>
+              <div class="row" style="flex-wrap:nowrap">
+                <input type="text" id="timerSearch" placeholder="Поиск" style="max-width:200px" />
+                <button class="btn" id="addTimerBtn">Добавить новый таймер</button>
+              </div>
             </div>
-            <textarea id="timerMessages" placeholder="Сообщения таймера, каждое с новой строки" style="margin-top:10px"></textarea>
-            <button class="btn" id="addTimerBtn" style="margin-top:10px">Добавить таймер</button>
+            <p class="hint">Автоматическая публикация объявлений, ссылок на социальные сети, вашего расписания или чего-либо ещё. <strong>Интервал онлайн</strong> — период во время стрима, <strong>интервал офлайн</strong> — когда стрим офлайн (0 = не публиковать). <strong>Линий чата</strong> — сколько сообщений должно пройти с прошлого срабатывания. Ручной запуск: <code>!timer run &lt;имя&gt;</code>.</p>
+            <div id="timerAddCard" class="timer-detail" style="display:none;margin-bottom:14px">
+              <div class="row">
+                <input type="text" id="newTimerName" placeholder="Имя таймера" style="max-width:220px" />
+                <input type="number" id="newTimerOnline" placeholder="Онлайн, мин" min="1" max="1440" style="max-width:150px" />
+                <input type="number" id="newTimerOffline" placeholder="Офлайн, мин (0 = выкл)" min="0" max="1440" style="max-width:190px" />
+                <input type="number" id="newTimerLines" placeholder="Линий чата" min="0" max="1000" style="max-width:150px" />
+              </div>
+              <textarea id="newTimerMessages" placeholder="Сообщения таймера, каждое с новой строки (будут чередоваться)" style="margin-top:10px"></textarea>
+              <div class="row" style="margin-top:10px">
+                <button class="btn" id="newTimerSave">Сохранить таймер</button>
+                <button class="btn btn-secondary" id="newTimerCancel">Отмена</button>
+              </div>
+            </div>
+            <table class="timer-table">
+              <thead><tr><th>Включено</th><th>Имя</th><th>Сообщение</th><th>Интервал онлайн</th><th>Интервал офлайн</th><th>Линий чата</th><th style="width:52px">Удалить</th><th style="width:52px">Изм.</th></tr></thead>
+              <tbody id="timersList"></tbody>
+            </table>
+            <div id="timersEmpty" style="display:none;color:var(--muted);font-size:13px;margin-top:10px">Таймеров нет. Нажмите «Добавить новый таймер» или импортируйте из StreamElements (если таймеров нет совсем, бот использует legacy-рекламу из ads).</div>
           </div>
         </section>
 
@@ -293,6 +312,20 @@
             <div class="switch-row"><div><strong>Розыгрыши (!giveaway, !join)</strong><small>Модератор: !giveaway start &lt;приз&gt; / !giveaway end</small></div><input type="checkbox" id="featGiveaway" /></div>
             <div class="switch-row"><div><strong>Опросы (!poll, !vote)</strong><small>!poll вопрос | вариант1 | вариант2, голос: !vote 1</small></div><input type="checkbox" id="featPoll" /></div>
             <div class="switch-row"><div><strong>Азартная игра (!gamble)</strong><small>Ставка от 10, шанс выигрыша 45% (×2)</small></div><input type="checkbox" id="featGamble" /></div>
+          </div>
+          <div class="card">
+            <h2>🎁 Розыгрыш: сообщения в чат</h2>
+            <p class="hint">Команды: <code>!giveaway start &lt;приз&gt;</code> (модератор) → зрители пишут <code>!join</code> → <code>!giveaway end</code>. Бот сам синхронизируется с чатом: объявляет старт, периодически напоминает с текущим числом участников, подтверждает участие и называет победителя. Переменные: <code>$(prize)</code> <code>$(count)</code> <code>$(user)</code> <code>$(winner)</code> <code>$(reward)</code>. Пустой шаблон подтверждения = без лишнего спама в чат.</p>
+            <div class="switch-row"><div><strong>Розыгрыши включены</strong><small>Выключает !giveaway и !join полностью</small></div><input type="checkbox" id="gaEnabled" /></div>
+            <div class="grid-2" style="margin-top:12px">
+              <label class="field"><span>Награда победителю (очков, дублирует поле выше)</span><input type="number" id="gaReward" min="0" max="1000000" /></label>
+              <label class="field"><span>Объявлять в чат каждые (минут, 0 = только старт/финал)</span><input type="number" id="gaAnnounceEvery" min="0" max="120" /></label>
+            </div>
+            <label class="field"><span>Сообщение старта</span><input type="text" id="gaStart" /></label>
+            <label class="field"><span>Подтверждение участия (по новому участнику)</span><input type="text" id="gaJoin" /></label>
+            <label class="field"><span>Периодический синхрон (число участников + призыв !join)</span><input type="text" id="gaSync" /></label>
+            <label class="field"><span>Сообщение победителя</span><input type="text" id="gaWinner" /></label>
+            <label class="field"><span>Сообщение, если участников не было</span><input type="text" id="gaNoParticipants" /></label>
           </div>
           <div class="card">
             <h2>Топ зрителей (из Supabase)</h2>
@@ -360,7 +393,7 @@
         "Залетайте в Discord-сервер, чтобы не пропускать анонсы стримов!",
         "Понравился стрим? Не забудь нажать Отслеживать (Follow)!"
       ],
-      timers: [{ name: "Соцсети", enabled: true, intervalMinutes: 15, minMessages: 10, messages: [
+      timers: [{ name: "Соцсети", enabled: true, onlineMinutes: 15, offlineMinutes: 30, chatLines: 10, intervalMinutes: 15, minMessages: 10, messages: [
         "Подписывайтесь на наш Telegram: https://t.me/your_channel",
         "Залетайте в Discord-сервер, чтобы не пропускать анонсы стримов!",
         "Понравился стрим? Не забудь нажать Отслеживать (Follow)!"
@@ -386,7 +419,15 @@
       antiRaid: { enabled: true, joinBurst: 25, windowSeconds: 60, slowSeconds: 30 },
       points: { enabled: true, currencyName: "монет", perMinute: 10, perMessage: 1, welcomeBonus: 100, transferTaxPercent: 0, giveawayReward: 500 },
       welcome: { enabled: true, onlyFirstTime: true, message: "Добро пожаловать на стрим, $(user)! 👋" },
-      features: { giveaway: true, poll: true, gamble: true }
+      features: { giveaway: true, poll: true, gamble: true },
+      giveaway: {
+        enabled: true, rewardPoints: 500, announceEveryMinutes: 3,
+        startMessage: "🎁 РОЗЫГРЫШ! Приз: $(prize). Напишите !join, чтобы участвовать! Победитель получит $(reward) монет!",
+        joinMessage: "@$(user), вы участвуете в розыгрыше «$(prize)»! Всего участников: $(count). Удачи! 🍀",
+        syncMessage: "🎁 Розыгрыш «$(prize)» ещё идёт! Участников уже: $(count). Чтобы участвовать, напишите !join в чат!",
+        winnerMessage: "🎉 Победитель розыгрыша «$(prize)» — @$(winner)! Участников было: $(count). Приз и $(reward) монет у его обладателя!",
+        noParticipantsMessage: "🎁 Розыгрыш «$(prize)» завершён: участников не было. В следующий раз обязательно поучаствуйте — просто напишите !join!"
+      }
     };
 
     function isObj(v) { return v !== null && typeof v === "object" && !Array.isArray(v); }
@@ -510,7 +551,7 @@
     document.getElementById("logoutBtn").addEventListener("click", () => { sessionStorage.removeItem(AUTH_KEY); location.reload(); });
     document.getElementById("pullBtn").addEventListener("click", () => pullFromSupabase(false));
 
-    const titles = { dashboard: "Обзор", commands: "Команды", moderation: "Модерация и банворды", timers: "Таймеры", points: "Очки и приведы", import: "Импорт из StreamElements", export: "config.json и справка" };
+    const titles = { dashboard: "Обзор", commands: "Команды", moderation: "Модерация и банворды", timers: "Таймеры", points: "Очки и розыгрыши", import: "Импорт из StreamElements", export: "config.json и справка" };
     document.querySelectorAll(".nav-btn[data-tab]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const tab = btn.dataset.tab;
@@ -552,9 +593,21 @@
     bindCheck("antiLinksEnabled", null, (v) => (config.moderation.antiLinks.enabled = v));
     bindCheck("antiLinksExemptSubs", null, (v) => (config.moderation.antiLinks.exemptSubs = v));
     bindCheck("welcomeOnlyFirst", null, (v) => (config.welcome.onlyFirstTime = v));
-    bindCheck("featGiveaway", null, (v) => (config.features.giveaway = v));
     bindCheck("featPoll", null, (v) => (config.features.poll = v));
     bindCheck("featGamble", null, (v) => (config.features.gamble = v));
+    bindCheck("featGiveaway", null, (v) => { config.features.giveaway = v; config.giveaway.enabled = v; });
+    // gaEnabled и featGiveaway — один флаг с двух сторон, держим в синхроне
+    document.getElementById("gaEnabled").addEventListener("change", (e) => {
+      config.giveaway.enabled = e.target.checked; config.features.giveaway = e.target.checked;
+      saveConfig("Розыгрыши " + (e.target.checked ? "включены" : "выключены"));
+    });
+    bindNum("gaReward", null, (v) => { config.giveaway.rewardPoints = Math.max(0, v); config.points.giveawayReward = Math.max(0, v); });
+    bindNum("gaAnnounceEvery", null, (v) => (config.giveaway.announceEveryMinutes = Math.max(0, v)));
+    bindText("gaStart", (v) => (config.giveaway.startMessage = v));
+    bindText("gaJoin", (v) => (config.giveaway.joinMessage = v));
+    bindText("gaSync", (v) => (config.giveaway.syncMessage = v));
+    bindText("gaWinner", (v) => (config.giveaway.winnerMessage = v));
+    bindText("gaNoParticipants", (v) => (config.giveaway.noParticipantsMessage = v));
 
     document.getElementById("banAction").addEventListener("change", (e) => { config.banAction = e.target.value; saveConfig("Сохранено"); });
     document.getElementById("defaultFilterAction").addEventListener("change", (e) => {
@@ -582,7 +635,7 @@
     bindNum("perMinute", null, (v) => (config.points.perMinute = Math.max(0, v)));
     bindNum("welcomeBonus", null, (v) => (config.points.welcomeBonus = Math.max(0, v)));
     bindNum("transferTax", null, (v) => (config.points.transferTaxPercent = Math.max(0, v)));
-    bindNum("giveawayReward", null, (v) => (config.points.giveawayReward = Math.max(0, v)));
+    bindNum("giveawayReward", null, (v) => { config.points.giveawayReward = Math.max(0, v); config.giveaway.rewardPoints = Math.max(0, v); });
 
     bindText("banReason", (v) => (config.banReason = v));
     bindText("warnMessage", (v) => (config.moderation.warnMessage = v));
@@ -620,15 +673,81 @@
       document.getElementById("banwordInput").value = "";
     });
 
-    // Таймеры
-    document.getElementById("addTimerBtn").addEventListener("click", () => {
-      const name = document.getElementById("timerName").value.trim() || "Таймер";
-      const interval = Math.max(1, Number(document.getElementById("timerInterval").value) || 15);
-      const minMsgs = Math.max(0, Number(document.getElementById("timerMinMsgs").value) || 0);
-      const messages = document.getElementById("timerMessages").value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+    // Таймеры: таблица в стиле Nightbot (онлайн/офлайн интервалы, линий чата, поиск, тогглы)
+    let timerSearch = "";
+    let editingTimerIndex = null;
+    let showAddTimer = false;
+
+    function timerOnline(t) { return Math.max(1, Number(t.onlineMinutes ?? t.intervalMinutes) || 15); }
+    function timerOffline(t) { const v = t.offlineMinutes ?? t.onlineMinutes ?? t.intervalMinutes; return (v === undefined || v === null) ? timerOnline(t) : Math.max(0, Number(v) || 0); }
+    function timerLines(t) { return Math.max(0, Number(t.chatLines ?? t.minMessages) || 0); }
+    function pluralRu(n, forms) { const n10 = n % 10, n100 = n % 100; if (n10 === 1 && n100 !== 11) return forms[0]; if (n10 >= 2 && n10 <= 4 && (n100 < 10 || n100 >= 20)) return forms[1]; return forms[2]; }
+
+    function renderTimers() {
+      const body = document.getElementById("timersList");
+      if (!body) return;
+      body.innerHTML = "";
+      const list = Array.isArray(config.timers) ? config.timers : [];
+      const q = timerSearch.trim().toLowerCase();
+      let visible = 0;
+      list.forEach((t, idx) => {
+        const firstMsg = (t.messages && t.messages[0]) || "";
+        if (q && !(String(t.name || "").toLowerCase().includes(q) || firstMsg.toLowerCase().includes(q))) return;
+        visible++;
+        const online = timerOnline(t), offline = timerOffline(t), lines = timerLines(t);
+        const tr = document.createElement("tr");
+        tr.className = "timer-row" + (t.enabled === false ? " off" : "");
+        tr.innerHTML = `<td><input type="checkbox" class="t-enabled" ${t.enabled !== false ? "checked" : ""} /></td><td></td><td class="timer-msg"></td><td>${online} ${pluralRu(online, ["минута", "минуты", "минут"])}</td><td>${offline} ${pluralRu(offline, ["минута", "минуты", "минут"])}</td><td>${lines} ${pluralRu(lines, ["строка", "строки", "строк"])}</td><td><button class="icon-btn t-delete" title="Удалить">🗑</button></td><td><button class="icon-btn t-edit" title="Редактировать">${editingTimerIndex === idx ? "▴" : "▾"}</button></td>`;
+        tr.children[1].textContent = t.name || "";
+        const msgCell = tr.querySelector(".timer-msg");
+        msgCell.textContent = firstMsg;
+        msgCell.title = (t.messages || []).join("\n");
+        tr.querySelector(".t-enabled").addEventListener("change", (e) => { t.enabled = e.target.checked; saveConfig(e.target.checked ? "Таймер включён" : "Таймер выключен"); });
+        tr.querySelector(".t-delete").addEventListener("click", () => { config.timers.splice(idx, 1); if (editingTimerIndex === idx) editingTimerIndex = null; saveConfig("Таймер удалён"); });
+        tr.querySelector(".t-edit").addEventListener("click", () => { editingTimerIndex = editingTimerIndex === idx ? null : idx; renderTimers(); });
+        body.appendChild(tr);
+        if (editingTimerIndex === idx) {
+          const dtr = document.createElement("tr");
+          dtr.innerHTML = `<td colspan="8"><div class="timer-detail"></div></td>`;
+          const detail = dtr.querySelector(".timer-detail");
+          detail.innerHTML = `<div class="row"><input type="text" class="d-name" style="max-width:220px" placeholder="Имя" /><input type="number" class="d-online" min="1" max="1440" style="max-width:170px" placeholder="Онлайн, мин" /><input type="number" class="d-offline" min="0" max="1440" style="max-width:180px" placeholder="Офлайн, мин (0 = выкл)" /><input type="number" class="d-lines" min="0" max="1000" style="max-width:160px" placeholder="Линий чата" /></div><textarea class="d-messages" style="margin-top:10px" placeholder="Сообщения, по одному в строке"></textarea><div style="color:var(--muted);font-size:12px;margin-top:6px">Изменения сохраняются автоматически при потере фокуса полем.</div>`;
+          detail.querySelector(".d-name").value = t.name || "";
+          detail.querySelector(".d-online").value = online;
+          detail.querySelector(".d-offline").value = offline;
+          detail.querySelector(".d-lines").value = lines;
+          detail.querySelector(".d-messages").value = (t.messages || []).join("\n");
+          detail.querySelectorAll("input,textarea").forEach((el) => el.addEventListener("change", () => {
+            t.name = detail.querySelector(".d-name").value.trim() || "Таймер";
+            t.onlineMinutes = Math.max(1, Number(detail.querySelector(".d-online").value) || 15);
+            t.offlineMinutes = Math.max(0, Number(detail.querySelector(".d-offline").value) || 0);
+            t.chatLines = Math.max(0, Number(detail.querySelector(".d-lines").value) || 0);
+            t.intervalMinutes = t.onlineMinutes; t.minMessages = t.chatLines;
+            t.messages = detail.querySelector(".d-messages").value.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+            saveConfig("Таймер обновлён");
+          }));
+          body.appendChild(dtr);
+        }
+      });
+      const emptyEl = document.getElementById("timersEmpty");
+      if (emptyEl) emptyEl.style.display = visible ? "none" : "block";
+      const addCard = document.getElementById("timerAddCard");
+      if (addCard) addCard.style.display = showAddTimer ? "block" : "none";
+    }
+
+    document.getElementById("timerSearch").addEventListener("input", (e) => { timerSearch = e.target.value; renderTimers(); });
+    document.getElementById("addTimerBtn").addEventListener("click", () => { showAddTimer = !showAddTimer; renderTimers(); });
+    document.getElementById("newTimerCancel").addEventListener("click", () => { showAddTimer = false; renderTimers(); });
+    document.getElementById("newTimerSave").addEventListener("click", () => {
+      const messages = document.getElementById("newTimerMessages").value.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
       if (!messages.length) { showToast("Добавьте хотя бы одно сообщение"); return; }
-      config.timers.push({ name, enabled: true, intervalMinutes: interval, minMessages: minMsgs, messages });
-      document.getElementById("timerName").value = ""; document.getElementById("timerMessages").value = "";
+      const online = Math.max(1, Number(document.getElementById("newTimerOnline").value) || 15);
+      const offline = Math.max(0, Number(document.getElementById("newTimerOffline").value) || 0);
+      const lines = Math.max(0, Number(document.getElementById("newTimerLines").value) || 0);
+      config.timers.push({ name: document.getElementById("newTimerName").value.trim() || "Таймер", enabled: true, onlineMinutes: online, offlineMinutes: offline, chatLines: lines, intervalMinutes: online, minMessages: lines, messages });
+      document.getElementById("newTimerName").value = "";
+      document.getElementById("newTimerMessages").value = "";
+      showAddTimer = false;
+      editingTimerIndex = null;
       saveConfig("Таймер добавлен");
     });
 
@@ -652,42 +771,92 @@
     document.getElementById("loadTopBtn").addEventListener("click", loadTopView);
     function escapeHtml(s) { return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
 
-    // Импорт из StreamElements
+    // Импорт из StreamElements: команды и КАЖДЫЙ таймер отдельно (с интервалами и линиями чата).
+    // Нормализация та же, что в боте (lib/streamelements.js): interval у SE — в секундах.
+    function seNum(o, keys) { for (const k of keys) { const v = o && o[k]; if (v !== undefined && v !== null && v !== "" && !Number.isNaN(Number(v))) return Number(v); } return undefined; }
+    function seStr(o, keys) { for (const k of keys) { const v = o && o[k]; if (typeof v === "string" && v.trim()) return v; } return undefined; }
+    function seMins(o, mk, sk, fb) { const m = seNum(o, mk); if (m !== undefined) return Math.max(1, Math.round(m)); const sec = seNum(o, sk); if (sec !== undefined) return Math.max(1, Math.round(sec / 60)); return fb; }
+    function seTimerMsgs(raw) {
+      const out = [];
+      if (Array.isArray(raw.messages)) for (const item of raw.messages) {
+        if (typeof item === "string" && item.trim()) out.push(item);
+        else if (item && typeof item === "object") { const t = seStr(item, ["message", "text", "reply"]); if (t) out.push(t); }
+      }
+      if (!out.length) { const single = seStr(raw, ["message", "text", "reply"]); if (single) out.push(single); }
+      return out;
+    }
+    function seNormTimer(raw, i) {
+      const messages = seTimerMsgs(raw);
+      if (!messages.length) return null;
+      const online = seMins(raw, ["onlineMinutes", "intervalOnlineMinutes", "onlineIntervalMinutes"], ["intervalOnline", "onlineInterval", "interval", "intervalSeconds"], 15);
+      const offlineRaw = seMins(raw, ["offlineMinutes", "intervalOfflineMinutes", "offlineIntervalMinutes"], ["intervalOffline", "offlineInterval", "offlineIntervalSeconds"], undefined);
+      const lines = Math.max(0, Math.round(seNum(raw, ["chatLines", "lines", "lineInterval", "minLines", "linesCount"]) || 0));
+      return { name: String(seStr(raw, ["name", "title"]) || ("Таймер SE " + (i + 1))).trim(), enabled: raw.enabled !== false && raw.active !== false, onlineMinutes: online, offlineMinutes: offlineRaw !== undefined ? Math.max(0, offlineRaw) : online, chatLines: lines, intervalMinutes: online, minMessages: lines, messages };
+    }
+    const SE_ACCESS = { owner: "broadcaster", broadcaster: "broadcaster", moderator: "moderator", mod: "moderator", subscriber: "subscriber", sub: "subscriber", user: "everyone", everyone: "everyone", all: "everyone", follower: "everyone" };
+    function seNormCommand(raw) {
+      const rawName = seStr(raw, ["command", "name"]);
+      const response = seStr(raw, ["reply", "message", "response", "text"]);
+      if (!rawName || !response) return null;
+      const name = (rawName.startsWith("!") ? rawName : "!" + rawName).toLowerCase();
+      const cd = Math.max(0, Math.round(seNum(raw, ["cooldownSeconds", "cooldown"]) || 0));
+      const lvl = SE_ACCESS[String(seStr(raw, ["access", "userLevel", "level"]) || "").toLowerCase()] || "everyone";
+      const enabled = raw.enabled !== false && raw.active !== false;
+      if (lvl === "everyone" && cd === 0 && enabled) return { name, def: response };
+      const def = { response };
+      if (cd > 0) def.cooldownSeconds = cd;
+      if (lvl !== "everyone") def.userLevel = lvl;
+      if (!enabled) def.enabled = false;
+      return { name, def };
+    }
+
     document.getElementById("seImportBtn").addEventListener("click", async () => {
       const channel = document.getElementById("seChannelInput").value.trim().toLowerCase();
       const statusEl = document.getElementById("seStatus");
       if (!channel) return;
+      statusEl.style.color = "var(--muted)";
       statusEl.textContent = "Загрузка данных из StreamElements...";
+      const problems = [];
       try {
         const chRes = await fetch(`https://api.streamelements.com/kappa/v2/channels/${encodeURIComponent(channel)}`);
         if (!chRes.ok) throw new Error("Канал не найден в StreamElements (" + chRes.status + ")");
         const chData = await chRes.json();
-        const channelId = chData._id;
+        const channelId = chData._id || chData.id;
         let importedCmds = 0, importedTimers = 0;
-        const cmdRes = await fetch(`https://api.streamelements.com/kappa/v2/bot/commands/${channelId}/public`);
-        if (cmdRes.ok) {
-          const cmds = await cmdRes.json();
-          if (Array.isArray(cmds)) cmds.forEach((c) => {
-            if (c.command && c.reply) {
-              const name = c.command.startsWith("!") ? c.command.toLowerCase() : "!" + c.command.toLowerCase();
-              config.commands[name] = c.reply; importedCmds++;
-            }
-          });
-        }
-        const tmrRes = await fetch(`https://api.streamelements.com/kappa/v2/bot/timers/${channelId}/public`);
-        if (tmrRes.ok) {
-          const timers = await tmrRes.json();
-          if (Array.isArray(timers)) timers.forEach((t) => {
-            const msg = t.message || (Array.isArray(t.messages) ? t.messages[0] : null);
-            if (msg) {
-              if (!Array.isArray(config.timers) || !config.timers.length) config.timers = [{ name: "Импорт SE", enabled: true, intervalMinutes: 15, minMessages: 10, messages: [] }];
-              if (!config.timers[0].messages.includes(msg)) { config.timers[0].messages.push(msg); importedTimers++; }
-            }
-          });
-        }
-        saveConfig(`Импортировано: ${importedCmds} команд, ${importedTimers} таймеров`);
+
+        try {
+          const cmdRes = await fetch(`https://api.streamelements.com/kappa/v2/bot/commands/${channelId}/public`);
+          if (!cmdRes.ok) problems.push("команды: HTTP " + cmdRes.status);
+          else {
+            const cmds = await cmdRes.json();
+            (Array.isArray(cmds) ? cmds : []).forEach((c) => {
+              const n = seNormCommand(c);
+              if (n) { config.commands[n.name] = n.def; importedCmds++; }
+            });
+          }
+        } catch (e) { problems.push("команды: " + e.message); }
+
+        try {
+          const tmrRes = await fetch(`https://api.streamelements.com/kappa/v2/bot/timers/${channelId}/public`);
+          if (!tmrRes.ok) problems.push("таймеры: HTTP " + tmrRes.status);
+          else {
+            const timers = await tmrRes.json();
+            (Array.isArray(timers) ? timers : []).forEach((raw, i) => {
+              const t = seNormTimer(raw, i);
+              if (!t) return;
+              if (!Array.isArray(config.timers)) config.timers = [];
+              const idx = config.timers.findIndex((x) => String(x.name || "").toLowerCase() === t.name.toLowerCase());
+              if (idx >= 0) config.timers[idx] = { ...config.timers[idx], ...t };
+              else config.timers.push(t);
+              importedTimers++;
+            });
+          }
+        } catch (e) { problems.push("таймеры: " + e.message); }
+
+        editingTimerIndex = null;
+        saveConfig(`Импортировано из SE: ${importedCmds} команд, ${importedTimers} таймеров`);
         statusEl.style.color = "var(--green)";
-        statusEl.textContent = `Готово! Импортировано команд: ${importedCmds}, сообщений таймеров: ${importedTimers}. Сохранено и отправлено в Supabase.`;
+        statusEl.textContent = `Готово! Импортировано команд: ${importedCmds}, таймеров: ${importedTimers} (каждый таймер — отдельно, со своими интервалами). Сохранено и отправлено в Supabase.` + (problems.length ? " Проблемы: " + problems.join("; ") : "");
       } catch (err) {
         statusEl.style.color = "#ff6b6b";
         statusEl.textContent = "Ошибка импорта: " + err.message;
@@ -742,6 +911,14 @@
       set("antiLinksExemptSubs", config.moderation.antiLinks.exemptSubs);
       set("welcomeOnlyFirst", config.welcome.onlyFirstTime);
       set("featGiveaway", config.features.giveaway); set("featPoll", config.features.poll); set("featGamble", config.features.gamble);
+      set("gaEnabled", config.giveaway.enabled !== false && config.features.giveaway !== false);
+      setVal("gaReward", config.giveaway.rewardPoints ?? config.points.giveawayReward ?? 500);
+      setVal("gaAnnounceEvery", config.giveaway.announceEveryMinutes ?? 3);
+      setVal("gaStart", config.giveaway.startMessage || "");
+      setVal("gaJoin", config.giveaway.joinMessage || "");
+      setVal("gaSync", config.giveaway.syncMessage || "");
+      setVal("gaWinner", config.giveaway.winnerMessage || "");
+      setVal("gaNoParticipants", config.giveaway.noParticipantsMessage || "");
 
       setVal("banAction", config.banAction || "timeout");
       setVal("timeoutSeconds", config.timeoutSeconds || 600);
@@ -783,11 +960,19 @@
           if (v.userLevel && v.userLevel !== "everyone") meta.push(v.userLevel);
           if (v.cooldownSeconds > 0) meta.push(`cd ${v.cooldownSeconds}с`);
         }
-        tr.innerHTML = `<td><span class="cmd-badge"></span>${meta.map((m) => `<span class="mini-badge"></span>`).join("")}</td><td></td><td><button class="btn btn-danger">Удалить</button></td>`;
+        const cmdEnabled = !(v && typeof v === "object" && v.enabled === false);
+        if (!cmdEnabled) meta.push("выкл");
+        tr.innerHTML = `<td><input type="checkbox" class="cmd-toggle" ${cmdEnabled ? "checked" : ""} title="Включена / выключена" /></td><td><span class="cmd-badge"></span>${meta.map((m) => `<span class="mini-badge"></span>`).join("")}</td><td></td><td><button class="btn btn-danger">Удалить</button></td>`;
+        if (!cmdEnabled) tr.style.opacity = ".55";
         tr.querySelector(".cmd-badge").textContent = k;
         tr.querySelectorAll(".mini-badge").forEach((el, i) => (el.textContent = meta[i]));
-        tr.children[1].textContent = resp;
-        tr.querySelector("button").addEventListener("click", () => { delete config.commands[k]; saveConfig("Команда удалена"); });
+        tr.children[2].textContent = resp;
+        tr.querySelector(".cmd-toggle").addEventListener("change", (e) => {
+          if (typeof config.commands[k] === "string") config.commands[k] = { response: config.commands[k], enabled: e.target.checked };
+          else config.commands[k].enabled = e.target.checked;
+          saveConfig(e.target.checked ? "Команда " + k + " включена" : "Команда " + k + " выключена");
+        });
+        tr.querySelector(".btn-danger").addEventListener("click", () => { delete config.commands[k]; saveConfig("Команда удалена"); });
         cmdBody.appendChild(tr);
       });
 
@@ -802,43 +987,7 @@
         chip.append(span, btn); bansEl.appendChild(chip);
       });
 
-      // Таймеры
-      const timersEl = document.getElementById("timersList");
-      timersEl.innerHTML = "";
-      (config.timers || []).forEach((t, idx) => {
-        const card = document.createElement("div"); card.className = "timer-card";
-        card.innerHTML = `
-          <div class="row">
-            <input type="text" class="t-name" style="max-width:220px" />
-            <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)"><input type="checkbox" class="t-enabled" /> включён</label>
-            <input type="number" class="t-interval" min="1" max="240" style="max-width:130px" title="Интервал, мин" />
-            <span style="color:var(--muted);font-size:13px">мин, мин. сообщений:</span>
-            <input type="number" class="t-minmsgs" min="0" max="500" style="max-width:110px" />
-            <button class="btn btn-danger t-delete">Удалить</button>
-          </div>
-          <textarea class="t-messages" style="margin-top:10px" placeholder="Сообщения, по одному в строке"></textarea>`;
-        card.querySelector(".t-name").value = t.name || "";
-        card.querySelector(".t-enabled").checked = t.enabled !== false;
-        card.querySelector(".t-interval").value = t.intervalMinutes || 15;
-        card.querySelector(".t-minmsgs").value = t.minMessages || 0;
-        card.querySelector(".t-messages").value = (t.messages || []).join("\n");
-        card.querySelector(".t-name").addEventListener("change", (e) => { t.name = e.target.value.trim() || "Таймер"; saveConfig("Таймер обновлён"); });
-        card.querySelector(".t-enabled").addEventListener("change", (e) => { t.enabled = e.target.checked; saveConfig("Таймер обновлён"); });
-        card.querySelector(".t-interval").addEventListener("change", (e) => { t.intervalMinutes = Math.max(1, Number(e.target.value) || 15); saveConfig("Таймер обновлён"); });
-        card.querySelector(".t-minmsgs").addEventListener("change", (e) => { t.minMessages = Math.max(0, Number(e.target.value) || 0); saveConfig("Таймер обновлён"); });
-        card.querySelector(".t-messages").addEventListener("change", (e) => {
-          t.messages = e.target.value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
-          saveConfig("Таймер обновлён");
-        });
-        card.querySelector(".t-delete").addEventListener("click", () => { config.timers.splice(idx, 1); saveConfig("Таймер удалён"); });
-        timersEl.appendChild(card);
-      });
-      if (!(config.timers || []).length) {
-        const p = document.createElement("p");
-        p.style.color = "var(--muted)"; p.style.fontSize = "13px";
-        p.textContent = "Таймеров нет. Если список пуст, бот использует legacy-рекламу из поля ads в config.json.";
-        timersEl.appendChild(p);
-      }
+      renderTimers();
 
       setVal("jsonEditor", JSON.stringify(config, null, 2));
     }

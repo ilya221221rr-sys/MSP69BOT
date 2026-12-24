@@ -5,7 +5,7 @@
   "main": "bot.js",
   "scripts": {
     "start": "node bot.js",
-    "test": "node --test test/normalize.test.js test/moderation.test.js test/points.test.js test/commands.test.js test/config.test.js test/ai.test.js test/timers.test.js",
+    "test": "node --test test/normalize.test.js test/moderation.test.js test/points.test.js test/commands.test.js test/config.test.js test/ai.test.js test/timers.test.js test/streamelements.test.js",
     "simulate": "node simulate.js"
   },
   "dependencies": {

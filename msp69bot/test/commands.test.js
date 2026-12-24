@@ -42,3 +42,18 @@ test('переменные: user/touser/count/points/level/random/uptime', () =>
   assert.equal(normalizeCmdName('tg'), '!tg');
   assert.equal(normalizeCmdName('!TG'), '!tg');
 });
+
+test('выключенные команды не попадают в индекс (enabled:false в команде и в commandSettings)', () => {
+  const cfg = mergeConfig({
+    commands: {
+      '!on': 'включена',
+      '!off': { response: 'выключена', enabled: false },
+      '!off2': 'тоже выключена через settings',
+    },
+    commandSettings: { '!off2': { enabled: false } },
+  }).config;
+  const idx = buildCommandIndex(cfg);
+  assert.ok(idx.has('!on'));
+  assert.equal(idx.has('!off'), false);
+  assert.equal(idx.has('!off2'), false);
+});

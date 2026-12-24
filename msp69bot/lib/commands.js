@@ -26,13 +26,16 @@ function buildCommandIndex(config) {
         response: String(rawDef.response || ''),
         cooldownSeconds: Number(rawDef.cooldownSeconds) || 0,
         userLevel: LEVELS.includes(rawDef.userLevel) ? rawDef.userLevel : 'everyone',
+        enabled: rawDef.enabled !== false,
         aliases: Array.isArray(rawDef.aliases) ? rawDef.aliases.map(normalizeCmdName) : [],
       };
     } else continue;
     if (over.userLevel && LEVELS.includes(over.userLevel)) def.userLevel = over.userLevel;
     if (Number(over.cooldownSeconds) > 0) def.cooldownSeconds = Number(over.cooldownSeconds);
     if (Array.isArray(over.aliases)) def.aliases = over.aliases.map(normalizeCmdName);
+    if (over.enabled === false) def.enabled = false;
     def.name = name;
+    if (def.enabled === false) continue; // выключена в панели / конфиге
     index.set(name, def);
     for (const alias of def.aliases) index.set(alias, def);
   }
@@ -111,8 +114,11 @@ function substituteVariables(template, ctx) {
     uptime: ctx.uptimeSeconds !== undefined ? formatUptime(ctx.uptimeSeconds) : '—',
     game: ctx.game || '—',
     title: ctx.title || '—',
+    prize: ctx.prize || '—',
+    winner: ctx.winner || '—',
+    reward: String(ctx.reward ?? 0),
   };
-  out = out.replace(/\$\((user|touser|channel|count|points|level|rank|uptime|game|title)\)/gi, (m, key) => {
+  out = out.replace(/\$\((user|touser|channel|count|points|level|rank|uptime|game|title|prize|winner|reward)\)/gi, (m, key) => {
     const v = vars[key.toLowerCase()];
     return v !== undefined ? v : m;
   });
