@@ -32,11 +32,11 @@ test('кулдауны: глобальный блокирует всех, пот
   assert.equal(cd.check('!tg', 'bob', 10).ok, true);
 });
 
-test('переменные: user/touser/count/points/level/random/uptime', () => {
-  const out = substituteVariables('@$(user) -> $(touser), раз: $(count), монет: $(points), ур: $(level), аптайм: $(uptime)', {
-    username: 'alice', displayName: 'Alice', touser: 'bob', count: 7, points: 250, totalPoints: 400, uptimeSeconds: 3661,
+test('переменные: user/touser/count/prize/random/uptime', () => {
+  const out = substituteVariables('@$(user) -> $(touser), раз: $(count), аптайм: $(uptime), приз: $(prize)', {
+    username: 'alice', displayName: 'Alice', touser: 'bob', count: 7, uptimeSeconds: 3661, prize: 'VIP',
   });
-  assert.match(out, /@Alice -> bob, раз: 7, монет: 250, ур: 2, аптайм: 1 ч 1 мин/);
+  assert.match(out, /@Alice -> bob, раз: 7, аптайм: 1 ч 1 мин, приз: VIP/);
   const r = substituteVariables('число $(random:1:6)', {});
   assert.match(r, /^число [1-6]$/);
   assert.equal(normalizeCmdName('tg'), '!tg');

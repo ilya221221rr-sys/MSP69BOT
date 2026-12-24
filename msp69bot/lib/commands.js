@@ -1,6 +1,4 @@
 'use strict';
-const { levelFor } = require('./points');
-
 const LEVELS = ['everyone', 'subscriber', 'moderator', 'broadcaster'];
 
 function normalizeCmdName(name) {
@@ -93,7 +91,7 @@ function formatUptime(totalSeconds) {
 }
 
 // Переменные в ответах команд (стиль Nightbot):
-// $(user) $(touser) $(channel) $(count) $(points) $(level) $(rank)
+// $(user) $(touser) $(channel) $(count) $(prize) $(winner)
 // $(uptime) $(game) $(title) $(random) $(random:1:100) $(repeat:3) — повтор текста? нет, только базовые.
 function substituteVariables(template, ctx) {
   let out = String(template || '');
@@ -108,17 +106,13 @@ function substituteVariables(template, ctx) {
     touser: ctx.touser || '',
     channel: ctx.channel || '',
     count: String(ctx.count ?? 0),
-    points: String(ctx.points ?? 0),
-    level: String(ctx.totalPoints !== undefined ? levelFor(ctx.totalPoints) : (ctx.level ?? 0)),
-    rank: ctx.rank ? String(ctx.rank) : '—',
     uptime: ctx.uptimeSeconds !== undefined ? formatUptime(ctx.uptimeSeconds) : '—',
     game: ctx.game || '—',
     title: ctx.title || '—',
     prize: ctx.prize || '—',
     winner: ctx.winner || '—',
-    reward: String(ctx.reward ?? 0),
   };
-  out = out.replace(/\$\((user|touser|channel|count|points|level|rank|uptime|game|title|prize|winner|reward)\)/gi, (m, key) => {
+  out = out.replace(/\$\((user|touser|channel|count|uptime|game|title|prize|winner)\)/gi, (m, key) => {
     const v = vars[key.toLowerCase()];
     return v !== undefined ? v : m;
   });

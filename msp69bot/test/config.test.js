@@ -13,7 +13,8 @@ test('mergeConfig: дефолты подмешиваются, пользоват
   assert.equal(config.timeoutSeconds, 300);
   assert.equal(config.commands['!своя'], 'текст');
   assert.equal(config.moderation.antiSpam.maxMessages, 5); // дефолт нового v2
-  assert.equal(config.points.perMinute, 10);
+  assert.equal(config.giveaway.announceEveryMinutes, 3); // баллов больше нет, розыгрыш без очков
+  assert.equal('points' in config, false);
   assert.equal(config.version, 2);
 });
 
@@ -52,7 +53,7 @@ test('DEFAULT_CONFIG валиден и полон', () => {
 test('giveaway: дефолты шаблонов есть, флаг синхронизируется с features.giveaway', () => {
   const a = mergeConfig({ features: { giveaway: false }, commands: {}, banwords: [] }).config;
   assert.equal(a.giveaway.enabled, false);
-  assert.match(a.giveaway.syncMessage, /!join/);
+  assert.match(a.giveaway.syncMessage, /!коч/);
   assert.match(a.giveaway.winnerMessage, /\$\(winner\)/);
   const b = mergeConfig({ giveaway: { enabled: false }, commands: {}, banwords: [] }).config;
   assert.equal(b.features.giveaway, false);
