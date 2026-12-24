@@ -177,7 +177,7 @@
         <section class="tab" id="tab-commands">
           <div class="card">
             <h2>Добавить / обновить команду</h2>
-            <p class="hint">Переменные в ответе: <code>$(user)</code> <code>$(touser)</code> <code>$(count)</code> <code>$(points)</code> <code>$(level)</code> <code>$(rank)</code> <code>$(uptime)</code> <code>$(game)</code> <code>$(title)</code> <code>$(random:1:100)</code>. Встроенные команды бота (!points, !top5, !give, !gamble, !uptime, !dice, !8ball, !rank, !join, !vote, !followage и модерские !warn/!timeout/!ban/!purge/!slow/!permit/!shield/!so/!giveaway/!poll) работают всегда и не требуют записи здесь.</p>
+            <p class="hint">Нажмите ✏️ или на сам текст команды в таблице, чтобы изменить её прямо на месте (текст, кулдаун, уровень доступа, включена/выключена). Переменные в ответе: <code>$(user)</code> <code>$(touser)</code> <code>$(count)</code> <code>$(points)</code> <code>$(level)</code> <code>$(rank)</code> <code>$(uptime)</code> <code>$(game)</code> <code>$(title)</code> <code>$(random:1:100)</code>. Встроенные команды бота (!points, !top5, !give, !gamble, !uptime, !dice, !8ball, !rank, !join, !vote, !followage и модерские !warn/!timeout/!ban/!purge/!slow/!permit/!shield/!so/!giveaway/!poll) работают всегда и не требуют записи здесь.</p>
             <div class="row">
               <input type="text" id="cmdName" placeholder="!tg" style="max-width:150px" />
               <input type="text" id="cmdText" placeholder="Текст ответа бота..." />
@@ -676,6 +676,7 @@
     // Таймеры: таблица в стиле Nightbot (онлайн/офлайн интервалы, линий чата, поиск, тогглы)
     let timerSearch = "";
     let editingTimerIndex = null;
+    let editingCommand = null;
     let showAddTimer = false;
 
     function timerOnline(t) { return Math.max(1, Number(t.onlineMinutes ?? t.intervalMinutes) || 15); }
@@ -701,7 +702,9 @@
         tr.children[1].textContent = t.name || "";
         const msgCell = tr.querySelector(".timer-msg");
         msgCell.textContent = firstMsg;
-        msgCell.title = (t.messages || []).join("\n");
+        msgCell.title = (t.messages || []).join("\n") + "\n\nНажмите, чтобы изменить текст таймера";
+        msgCell.style.cursor = "pointer";
+        msgCell.addEventListener("click", () => { editingTimerIndex = idx; renderTimers(); });
         tr.querySelector(".t-enabled").addEventListener("change", (e) => { t.enabled = e.target.checked; saveConfig(e.target.checked ? "Таймер включён" : "Таймер выключен"); });
         tr.querySelector(".t-delete").addEventListener("click", () => { config.timers.splice(idx, 1); if (editingTimerIndex === idx) editingTimerIndex = null; saveConfig("Таймер удалён"); });
         tr.querySelector(".t-edit").addEventListener("click", () => { editingTimerIndex = editingTimerIndex === idx ? null : idx; renderTimers(); });
@@ -710,13 +713,13 @@
           const dtr = document.createElement("tr");
           dtr.innerHTML = `<td colspan="8"><div class="timer-detail"></div></td>`;
           const detail = dtr.querySelector(".timer-detail");
-          detail.innerHTML = `<div class="row"><input type="text" class="d-name" style="max-width:220px" placeholder="Имя" /><input type="number" class="d-online" min="1" max="1440" style="max-width:170px" placeholder="Онлайн, мин" /><input type="number" class="d-offline" min="0" max="1440" style="max-width:180px" placeholder="Офлайн, мин (0 = выкл)" /><input type="number" class="d-lines" min="0" max="1000" style="max-width:160px" placeholder="Линий чата" /></div><textarea class="d-messages" style="margin-top:10px" placeholder="Сообщения, по одному в строке"></textarea><div style="color:var(--muted);font-size:12px;margin-top:6px">Изменения сохраняются автоматически при потере фокуса полем.</div>`;
+          detail.innerHTML = `<div class="row"><input type="text" class="d-name" style="max-width:220px" placeholder="Имя" /><input type="number" class="d-online" min="1" max="1440" style="max-width:170px" placeholder="Онлайн, мин" /><input type="number" class="d-offline" min="0" max="1440" style="max-width:180px" placeholder="Офлайн, мин (0 = выкл)" /><input type="number" class="d-lines" min="0" max="1000" style="max-width:160px" placeholder="Линий чата" /></div><textarea class="d-messages" style="margin-top:10px" placeholder="Сообщения, по одному в строке"></textarea><div class="row" style="margin-top:10px"><button class="btn d-save">Сохранить текст таймера</button></div><div style="color:var(--muted);font-size:12px;margin-top:6px">Или просто измените поле — всё сохраняется автоматически при потере фокуса.</div>`;
           detail.querySelector(".d-name").value = t.name || "";
           detail.querySelector(".d-online").value = online;
           detail.querySelector(".d-offline").value = offline;
           detail.querySelector(".d-lines").value = lines;
           detail.querySelector(".d-messages").value = (t.messages || []).join("\n");
-          detail.querySelectorAll("input,textarea").forEach((el) => el.addEventListener("change", () => {
+          const applyTimerDetail = () => {
             t.name = detail.querySelector(".d-name").value.trim() || "Таймер";
             t.onlineMinutes = Math.max(1, Number(detail.querySelector(".d-online").value) || 15);
             t.offlineMinutes = Math.max(0, Number(detail.querySelector(".d-offline").value) || 0);
@@ -724,7 +727,9 @@
             t.intervalMinutes = t.onlineMinutes; t.minMessages = t.chatLines;
             t.messages = detail.querySelector(".d-messages").value.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
             saveConfig("Таймер обновлён");
-          }));
+          };
+          detail.querySelectorAll("input,textarea").forEach((el) => el.addEventListener("change", applyTimerDetail));
+          detail.querySelector(".d-save").addEventListener("click", applyTimerDetail);
           body.appendChild(dtr);
         }
       });
@@ -962,18 +967,51 @@
         }
         const cmdEnabled = !(v && typeof v === "object" && v.enabled === false);
         if (!cmdEnabled) meta.push("выкл");
-        tr.innerHTML = `<td><input type="checkbox" class="cmd-toggle" ${cmdEnabled ? "checked" : ""} title="Включена / выключена" /></td><td><span class="cmd-badge"></span>${meta.map((m) => `<span class="mini-badge"></span>`).join("")}</td><td></td><td><button class="btn btn-danger">Удалить</button></td>`;
+        tr.innerHTML = `<td><input type="checkbox" class="cmd-toggle" ${cmdEnabled ? "checked" : ""} title="Включена / выключена" /></td><td><span class="cmd-badge"></span>${meta.map((m) => `<span class="mini-badge"></span>`).join("")}</td><td></td><td><button class="icon-btn c-edit" title="Изменить текст команды">✏️</button> <button class="btn btn-danger">Удалить</button></td>`;
         if (!cmdEnabled) tr.style.opacity = ".55";
         tr.querySelector(".cmd-badge").textContent = k;
         tr.querySelectorAll(".mini-badge").forEach((el, i) => (el.textContent = meta[i]));
         tr.children[2].textContent = resp;
+        tr.children[2].title = "Нажмите, чтобы изменить текст команды";
+        tr.children[2].style.cursor = "pointer";
+        tr.children[2].addEventListener("click", () => { editingCommand = editingCommand === k ? null : k; render(); });
         tr.querySelector(".cmd-toggle").addEventListener("change", (e) => {
           if (typeof config.commands[k] === "string") config.commands[k] = { response: config.commands[k], enabled: e.target.checked };
           else config.commands[k].enabled = e.target.checked;
           saveConfig(e.target.checked ? "Команда " + k + " включена" : "Команда " + k + " выключена");
         });
-        tr.querySelector(".btn-danger").addEventListener("click", () => { delete config.commands[k]; saveConfig("Команда удалена"); });
+        tr.querySelector(".c-edit").addEventListener("click", () => { editingCommand = editingCommand === k ? null : k; render(); });
+        tr.querySelector(".btn-danger").addEventListener("click", () => { delete config.commands[k]; if (editingCommand === k) editingCommand = null; saveConfig("Команда удалена"); });
         cmdBody.appendChild(tr);
+        if (editingCommand === k) {
+          const dtr = document.createElement("tr");
+          dtr.innerHTML = `<td colspan="4"><div class="timer-detail"></div></td>`;
+          const detail = dtr.querySelector(".timer-detail");
+          const curDef = (v && typeof v === "object") ? v : {};
+          detail.innerHTML = `<label class="field"><span>Текст ответа команды</span><textarea class="c-text"></textarea></label><div class="row"><input type="number" class="c-cooldown" min="0" max="3600" style="max-width:210px" placeholder="Кулдаун, сек (0 = общий)" /><select class="c-level" style="max-width:210px"><option value="everyone">Все зрители</option><option value="subscriber">Подписчики+</option><option value="moderator">Модераторы+</option><option value="broadcaster">Стример</option></select><label style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)"><input type="checkbox" class="c-enabled" /> включена</label></div><div class="row" style="margin-top:10px"><button class="btn c-save">Сохранить</button><button class="btn btn-secondary c-cancel">Отмена</button></div>`;
+          detail.querySelector(".c-text").value = resp;
+          detail.querySelector(".c-cooldown").value = curDef.cooldownSeconds > 0 ? curDef.cooldownSeconds : "";
+          detail.querySelector(".c-level").value = curDef.userLevel || "everyone";
+          detail.querySelector(".c-enabled").checked = cmdEnabled;
+          detail.querySelector(".c-cancel").addEventListener("click", () => { editingCommand = null; render(); });
+          detail.querySelector(".c-save").addEventListener("click", () => {
+            const text = detail.querySelector(".c-text").value.trim();
+            if (!text) { showToast("Текст команды не может быть пустым"); return; }
+            const cd = Math.max(0, Number(detail.querySelector(".c-cooldown").value) || 0);
+            const lvl = detail.querySelector(".c-level").value;
+            const en = detail.querySelector(".c-enabled").checked;
+            const cur = config.commands[k];
+            const base = (cur && typeof cur === "object") ? { ...cur } : { response: typeof cur === "string" ? cur : "" };
+            base.response = text;
+            if (cd > 0) base.cooldownSeconds = cd; else delete base.cooldownSeconds;
+            if (lvl !== "everyone") base.userLevel = lvl; else delete base.userLevel;
+            if (!en) base.enabled = false; else delete base.enabled;
+            config.commands[k] = Object.keys(base).length === 1 ? text : base;
+            editingCommand = null;
+            saveConfig("Команда " + k + " обновлена");
+          });
+          cmdBody.appendChild(dtr);
+        }
       });
 
       // Банворды
