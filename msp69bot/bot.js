@@ -855,6 +855,9 @@ client.on('connected', async (address, port) => {
 
 client.on('disconnected', (reason) => {
   logger.warn(`Бот отключён: ${reason}`);
+  if (/auth|login/i.test(String(reason))) {
+    logger.error('Причина: Twitch не принял OAUTH_TOKEN из .env. Проверь: (1) токен сгенерирован именно с аккаунта бота (BOT_USERNAME), а не с основного аккаунта стримера; (2) в .env есть префикс oauth: — OAUTH_TOKEN=oauth:...; (3) это именно OAuth-токен с twitchtokengenerator, а НЕ Client Secret из dev.twitch.tv/console (секрет в .env бота вообще не нужен, нужен только TWITCH_CLIENT_ID); (4) токен не отозван/не просрочен — при сомнениях перегенерируй под аккаунтом бота.');
+  }
 });
 
 // ---------- Корректное завершение ----------
@@ -877,5 +880,5 @@ process.on('uncaughtException', (err) => logger.error(`uncaughtException: ${err.
 process.on('unhandledRejection', (err) => logger.error(`unhandledRejection: ${err?.message || err}`));
 
 client.connect().catch((err) => {
-  logger.error(`Ошибка подключения: ${err.message}`);
+  logger.error(`Ошибка подключения: ${(err && err.message) || err}. Если дальше идут "Reconnecting"/"Login authentication failed" — см. подсказку про OAUTH_TOKEN выше (токен должен быть именно от аккаунта бота, с префиксом oauth:).`);
 });
