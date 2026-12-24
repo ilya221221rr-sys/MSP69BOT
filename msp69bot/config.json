@@ -1,8 +1,12 @@
 {
+  "version": 2,
   "banAction": "timeout",
   "timeoutSeconds": 600,
   "banReason": "Запрещённое слово (автомодерация msp69bot)",
   "exemptMods": true,
+  "exemptSubs": false,
+  "exemptVip": false,
+  "exemptUsers": [],
   "aiEnabled": true,
   "banwords": [
     "пример_банворда_1",
@@ -15,11 +19,97 @@
     "Залетайте в Discord-сервер, чтобы не пропускать анонсы стримов!",
     "Понравился стрим? Не забудь нажать Отслеживать (Follow)!"
   ],
+  "timers": [
+    {
+      "name": "Соцсети",
+      "enabled": true,
+      "intervalMinutes": 15,
+      "minMessages": 10,
+      "messages": [
+        "Подписывайтесь на наш Telegram: https://t.me/your_channel",
+        "Залетайте в Discord-сервер, чтобы не пропускать анонсы стримов!",
+        "Понравился стрим? Не забудь нажать Отслеживать (Follow)!"
+      ]
+    }
+  ],
   "commands": {
     "!tg": "Наш Telegram: https://t.me/your_channel",
     "!socials": "TG: https://t.me/your_channel | Discord: https://discord.gg/your_server",
     "!discord": "Наш Discord: https://discord.gg/your_server",
-    "!ping": "Бот msp69bot в сети и работает!",
-    "!help": "Доступные команды: !tg, !socials, !discord, !ping"
+    "!ping": "Бот msp69bot в сети и работает! $(uptime)",
+    "!help": "Доступные команды: !tg, !socials, !discord, !ping, !points, !top5, !uptime, !rank, !give, !dice, !8ball"
+  },
+  "commandSettings": {},
+  "defaultCommandCooldownSeconds": 5,
+  "moderation": {
+    "enabled": true,
+    "strikeSystem": true,
+    "firstOffense": "warn",
+    "warnTimeoutSeconds": 60,
+    "maxWarns": 3,
+    "deleteMessage": true,
+    "warnMessage": "@$(user), предупреждение за нарушение правил чата ($(reason)). Ещё нарушения — будет таймаут.",
+    "antiSpam": {
+      "enabled": true,
+      "maxMessages": 5,
+      "windowSeconds": 5,
+      "action": "warn"
+    },
+    "antiCaps": {
+      "enabled": true,
+      "minLength": 12,
+      "maxPercent": 70,
+      "action": "warn"
+    },
+    "antiLinks": {
+      "enabled": true,
+      "action": "warn",
+      "exemptSubs": true,
+      "allowDomains": [
+        "twitch.tv",
+        "youtube.com",
+        "youtu.be",
+        "t.me",
+        "discord.gg"
+      ]
+    },
+    "antiRepeat": {
+      "enabled": true,
+      "minLength": 8,
+      "threshold": 3,
+      "windowSeconds": 60,
+      "action": "warn"
+    },
+    "antiSymbols": {
+      "enabled": true,
+      "minLength": 10,
+      "maxPercent": 40,
+      "action": "warn"
+    }
+  },
+  "antiRaid": {
+    "enabled": true,
+    "joinBurst": 25,
+    "windowSeconds": 60,
+    "slowSeconds": 30
+  },
+  "points": {
+    "enabled": true,
+    "currencyName": "монет",
+    "perMinute": 10,
+    "perMessage": 1,
+    "welcomeBonus": 100,
+    "transferTaxPercent": 0,
+    "giveawayReward": 500
+  },
+  "welcome": {
+    "enabled": true,
+    "onlyFirstTime": true,
+    "message": "Добро пожаловать на стрим, $(user)! 👋"
+  },
+  "features": {
+    "giveaway": true,
+    "poll": true,
+    "gamble": true
   }
 }

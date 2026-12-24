@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<!-- GitHub Pages: копия панели для публикации из main:/docs. Канонический источник: msp69bot/docs/index.html (при изменениях обновлять обе копии). -->
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>msp69bot — Панель управления</title>
+  <style>
+    :root {
+      --bg: #0e0e10; --panel: #18181b; --panel-2: #1f1f23; --border: #2c2c34;
+      --accent: #9147ff; --accent-hover: #772ce8; --text: #efeff1; --muted: #adadb8;
+      --green: #00f593; --red: #eb0400; --yellow: #ffb31a;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+    .login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; background: radial-gradient(circle at top, rgba(145, 71, 255, 0.18), transparent 55%), var(--bg); }
+    .login-card { width: 100%; max-width: 380px; background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 32px; box-shadow: 0 20px 60px rgba(0,0,0,0.45); }
+    .brand { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 700; margin-bottom: 6px; }
+    .brand-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 12px var(--accent); }
+    .sub { color: var(--muted); font-size: 13px; margin-bottom: 22px; }
+    input[type="text"], input[type="password"], input[type="number"], textarea, select {
+      width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 10px 12px; font-size: 14px; outline: none; transition: border-color .15s;
+    }
+    input:focus, textarea:focus, select:focus { border-color: var(--accent); }
+    textarea { resize: vertical; min-height: 76px; font-family: inherit; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; background: var(--accent); color: #fff; border: none; border-radius: 8px; padding: 10px 16px; font-size: 14px; font-weight: 600; cursor: pointer; transition: background .15s, opacity .15s; }
+    .btn:hover { background: var(--accent-hover); }
+    .btn-block { width: 100%; margin-top: 14px; }
+    .btn-secondary { background: var(--panel-2); border: 1px solid var(--border); color: var(--text); }
+    .btn-secondary:hover { background: #2a2a32; }
+    .btn-danger { background: rgba(235, 4, 0, 0.14); border: 1px solid rgba(235, 4, 0, 0.35); color: #ff6b6b; padding: 6px 10px; font-size: 12px; }
+    .btn-danger:hover { background: rgba(235, 4, 0, 0.25); }
+    .err { color: #ff6b6b; font-size: 13px; margin-top: 10px; min-height: 18px; }
+    .app { display: none; min-height: 100vh; }
+    .layout { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; }
+    .sidebar { background: var(--panel); border-right: 1px solid var(--border); padding: 20px 14px; display: flex; flex-direction: column; gap: 6px; }
+    .sidebar .brand { padding: 4px 10px 14px; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+    .nav-btn { width: 100%; text-align: left; background: transparent; color: var(--muted); border: none; border-radius: 8px; padding: 10px 12px; font-size: 14px; font-weight: 500; cursor: pointer; display: flex; align-items: center; gap: 10px; transition: background .15s, color .15s; }
+    .nav-btn:hover { background: var(--panel-2); color: var(--text); }
+    .nav-btn.active { background: rgba(145, 71, 255, 0.18); color: #c4a1ff; }
+    .sidebar-footer { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--border); }
+    .sync-status { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); padding: 8px 12px; }
+    .sync-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--yellow); box-shadow: 0 0 8px var(--yellow); flex: none; }
+    .sync-dot.ok { background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .sync-dot.bad { background: var(--red); box-shadow: 0 0 8px var(--red); }
+    .main { padding: 28px 32px; max-width: 1040px; width: 100%; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 24px; }
+    .topbar h1 { font-size: 24px; font-weight: 700; }
+    .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; margin-bottom: 22px; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; margin-bottom: 18px; }
+    .stat-label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+    .stat-value { font-size: 24px; font-weight: 700; margin-top: 6px; }
+    .stat-value.green { color: var(--green); }
+    .card h2 { font-size: 16px; margin-bottom: 14px; }
+    .card .hint { color: var(--muted); font-size: 13px; margin-bottom: 12px; line-height: 1.5; }
+    .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .row > input, .row > select { flex: 1; min-width: 160px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; }
+    label.field { display: block; margin-bottom: 12px; }
+    label.field span { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+    .switch-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--border); }
+    .switch-row:last-child { border-bottom: none; }
+    .switch-row strong { display: block; font-size: 14px; }
+    .switch-row small { color: var(--muted); font-size: 12px; }
+    input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer; flex: none; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .chip { display: inline-flex; align-items: center; gap: 8px; background: var(--panel-2); border: 1px solid var(--border); padding: 6px 12px; border-radius: 999px; font-size: 13px; }
+    .chip button { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 15px; line-height: 1; }
+    .chip button:hover { color: #ff6b6b; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); font-size: 14px; vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; }
+    .cmd-badge { display: inline-block; background: rgba(145, 71, 255, 0.16); color: #c4a1ff; padding: 3px 8px; border-radius: 6px; font-family: ui-monospace, monospace; font-size: 13px; }
+    .mini-badge { display: inline-block; background: var(--panel-2); border: 1px solid var(--border); color: var(--muted); padding: 2px 8px; border-radius: 999px; font-size: 11px; margin-left: 6px; }
+    .tab { display: none; }
+    .tab.active { display: block; }
+    .toast { position: fixed; bottom: 20px; right: 20px; background: #1f1f23; border: 1px solid var(--accent); color: var(--text); padding: 10px 16px; border-radius: 10px; font-size: 13px; display: none; box-shadow: 0 10px 30px rgba(0,0,0,0.4); z-index: 50; }
+    .json-box { width: 100%; min-height: 280px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; line-height: 1.5; }
+    code { background: var(--panel-2); padding: 1px 6px; border-radius: 5px; font-size: 12.5px; }
+    .timer-card { border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin-bottom: 12px; background: var(--bg); }
+    @media (max-width: 780px) {
+      .layout { grid-template-columns: 1fr; }
+      .sidebar { flex-direction: row; flex-wrap: wrap; border-right: none; border-bottom: 1px solid var(--border); }
+      .sidebar .brand { width: 100%; margin-bottom: 4px; }
+      .sidebar-footer { margin-top: 0; border-top: none; padding-top: 0; margin-left: auto; }
+      .sync-status { order: 10; width: 100%; }
+      .main { padding: 20px 16px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="login-wrap" id="loginScreen">
+    <form class="login-card" id="loginForm">
+      <div class="brand"><span class="brand-dot"></span> msp69bot</div>
+      <div class="sub">Панель управления Twitch-ботом (канал #msp69)</div>
+      <label class="field">
+        <span>Пароль доступа</span>
+        <input type="password" id="passwordInput" placeholder="Введите пароль" required autofocus />
+      </label>
+      <button type="submit" class="btn btn-block">Войти</button>
+      <div class="err" id="loginError"></div>
+    </form>
+  </div>
+
+  <div class="app" id="app">
+    <div class="layout">
+      <aside class="sidebar">
+        <div class="brand"><span class="brand-dot"></span> msp69bot</div>
+        <button class="nav-btn active" data-tab="dashboard">📊 Обзор</button>
+        <button class="nav-btn" data-tab="commands">💬 Команды</button>
+        <button class="nav-btn" data-tab="moderation">🛡️ Модерация</button>
+        <button class="nav-btn" data-tab="timers">⏱️ Таймеры</button>
+        <button class="nav-btn" data-tab="points">🪙 Очки и приведы</button>
+        <button class="nav-btn" data-tab="import">⚡ StreamElements</button>
+        <button class="nav-btn" data-tab="export">📥 config.json</button>
+        <div class="sync-status">
+          <span class="sync-dot" id="syncDot"></span>
+          <span id="syncText">Supabase: не проверено</span>
+        </div>
+        <div class="sidebar-footer">
+          <button class="nav-btn" id="logoutBtn">🚪 Выйти</button>
+        </div>
+      </aside>
+
+      <main class="main">
+        <div class="topbar">
+          <h1 id="pageTitle">Обзор</h1>
+          <div class="actions">
+            <button class="btn btn-secondary" id="pullBtn">↻ Из Supabase</button>
+            <button class="btn btn-secondary" id="copyConfigBtn">Копировать JSON</button>
+            <button class="btn" id="downloadConfigBtn">Скачать config.json</button>
+          </div>
+        </div>
+
+        <section class="tab active" id="tab-dashboard">
+          <div class="stats">
+            <div class="card"><div class="stat-label">Канал Twitch</div><div class="stat-value green">#msp69</div></div>
+            <div class="card"><div class="stat-label">Команд</div><div class="stat-value" id="statCmds">0</div></div>
+            <div class="card"><div class="stat-label">Банвордов</div><div class="stat-value" id="statBans">0</div></div>
+            <div class="card"><div class="stat-label">Таймеров</div><div class="stat-value" id="statTimers">0</div></div>
+          </div>
+
+          <div class="card">
+            <h2>Основные модули</h2>
+            <div class="switch-row"><div><strong>ИИ-модерация (OpenRouter)</strong><small>Только серьёзные Twitch-банворды, обычный мат пропускается</small></div><input type="checkbox" id="aiEnabled" /></div>
+            <div class="switch-row"><div><strong>Локальная модерация</strong><small>Банворды (с защитой от обходов), антиспам, антикапс, ссылки, повторы</small></div><input type="checkbox" id="modEnabled" /></div>
+            <div class="switch-row"><div><strong>Система страйков</strong><small>1-е нарушение — предупреждение, далее таймауты, потом финальное наказание</small></div><input type="checkbox" id="strikeSystem" /></div>
+            <div class="switch-row"><div><strong>Очки и уровни</strong><small>Валюта чата: !points, !top5, !give, !gamble, розыгрыши</small></div><input type="checkbox" id="pointsEnabled" /></div>
+            <div class="switch-row"><div><strong>Приветствие новичков</strong><small>Сообщение + бонусные очки первому сообщению зрителя</small></div><input type="checkbox" id="welcomeEnabled" /></div>
+            <div class="switch-row"><div><strong>Антирейд</strong><small>Всплеск заходов/рейд → щит + slowmode на 5 минут</small></div><input type="checkbox" id="antiRaidEnabled" /></div>
+            <div class="switch-row"><div><strong>Не трогать модераторов и стримера</strong><small>Модераторы и владелец канала освобождаются от проверок</small></div><input type="checkbox" id="exemptMods" /></div>
+            <div class="switch-row"><div><strong>Не трогать подписчиков</strong><small>Сабы освобождаются от всех локальных фильтров</small></div><input type="checkbox" id="exemptSubs" /></div>
+            <div class="switch-row"><div><strong>Не трогать VIP</strong><small>VIP освобождаются от всех локальных фильтров</small></div><input type="checkbox" id="exemptVip" /></div>
+          </div>
+
+          <div class="card">
+            <h2>Финальное наказание за банворд (после страйков)</h2>
+            <div class="grid-2">
+              <label class="field"><span>Тип наказания</span>
+                <select id="banAction"><option value="timeout">Таймаут (временный бан)</option><option value="ban">Перманентный бан</option></select>
+              </label>
+              <label class="field"><span>Длительность таймаута (сек.)</span><input type="number" id="timeoutSeconds" min="1" max="1209600" /></label>
+            </div>
+            <label class="field"><span>Причина наказания</span><input type="text" id="banReason" /></label>
+            <label class="field"><span>Общий кулдаун команд по умолчанию (сек., 0 = без кулдауна)</span><input type="number" id="defaultCooldown" min="0" max="600" /></label>
+          </div>
+        </section>
+
+        <section class="tab" id="tab-commands">
+          <div class="card">
+            <h2>Добавить / обновить команду</h2>
+            <p class="hint">Переменные в ответе: <code>$(user)</code> <code>$(touser)</code> <code>$(count)</code> <code>$(points)</code> <code>$(level)</code> <code>$(rank)</code> <code>$(uptime)</code> <code>$(game)</code> <code>$(title)</code> <code>$(random:1:100)</code>. Встроенные команды бота (!points, !top5, !give, !gamble, !uptime, !dice, !8ball, !rank, !join, !vote, !followage и модерские !warn/!timeout/!ban/!purge/!slow/!permit/!shield/!so/!giveaway/!poll) работают всегда и не требуют записи здесь.</p>
+            <div class="row">
+              <input type="text" id="cmdName" placeholder="!tg" style="max-width:150px" />
+              <input type="text" id="cmdText" placeholder="Текст ответа бота..." />
+            </div>
+            <div class="row" style="margin-top:10px">
+              <input type="number" id="cmdCooldown" placeholder="Кулдаун, сек (0 = общий)" min="0" max="3600" style="max-width:220px" />
+              <select id="cmdLevel" style="max-width:220px">
+                <option value="everyone">Все зрители</option>
+                <option value="subscriber">Подписчики+</option>
+                <option value="moderator">Модераторы+</option>
+                <option value="broadcaster">Стример</option>
+              </select>
+              <button class="btn" id="addCmdBtn">Сохранить</button>
+            </div>
+          </div>
+          <div class="card">
+            <h2>Список команд</h2>
+            <table><thead><tr><th>Команда</th><th>Ответ</th><th style="width:110px">Действие</th></tr></thead><tbody id="commandsTable"></tbody></table>
+          </div>
+        </section>
+
+        <section class="tab" id="tab-moderation">
+          <div class="card">
+            <h2>Банворды</h2>
+            <p class="hint">Бот сам ловит обходы: <code>з.а.п.р.е.т</code>, <code>з а п р е т</code>, латиница вместо кириллицы, цифры (0/o, 4/a), растянутые буквы.</p>
+            <div class="row">
+              <input type="text" id="banwordInput" placeholder="Введите слово или фразу..." />
+              <button class="btn" id="addBanBtn">Добавить</button>
+            </div>
+            <div class="chips" id="banwordsList"></div>
+          </div>
+
+          <div class="card">
+            <h2>Страйки и предупреждения</h2>
+            <div class="grid-3">
+              <label class="field"><span>Таймаут за 2-е нарушение (сек.)</span><input type="number" id="warnTimeoutSeconds" min="1" max="1209600" /></label>
+              <label class="field"><span>Нарушений до финального наказания</span><input type="number" id="maxWarns" min="1" max="10" /></label>
+              <label class="field"><span>Действие фильтров по умолчанию</span>
+                <select id="defaultFilterAction"><option value="warn">warn (страйк)</option><option value="timeout">timeout (сразу финал)</option><option value="delete">delete (только удалить)</option></select>
+              </label>
+            </div>
+            <div class="switch-row"><div><strong>Удалять нарушающие сообщения</strong><small>Сообщение удаляется через Helix API вместе с наказанием</small></div><input type="checkbox" id="deleteMessage" /></div>
+            <label class="field" style="margin-top:12px"><span>Текст предупреждения (переменные: $(user), $(reason))</span><input type="text" id="warnMessage" /></label>
+            <label class="field"><span>Исключённые пользователи (по одному в строке, логины без @)</span><textarea id="exemptUsersInput" placeholder="nickname1&#10;nickname2"></textarea></label>
+          </div>
+
+          <div class="card">
+            <h2>Антифлуд-фильтры</h2>
+            <div class="switch-row"><div><strong>Антиспам (флуд)</strong><small id="antiSpamHint">лимит сообщений в окне</small></div><input type="checkbox" id="antiSpamEnabled" /></div>
+            <div class="grid-2" style="margin-top:10px">
+              <label class="field"><span>Макс. сообщений</span><input type="number" id="antiSpamMax" min="2" max="50" /></label>
+              <label class="field"><span>Окно (секунд)</span><input type="number" id="antiSpamWindow" min="1" max="60" /></label>
+            </div>
+            <div class="switch-row"><div><strong>Антикрик (капс)</strong><small>длинные сообщения почти полностью ЗАГЛАВНЫЕ</small></div><input type="checkbox" id="antiCapsEnabled" /></div>
+            <div class="grid-2" style="margin-top:10px">
+              <label class="field"><span>Мин. длина букв</span><input type="number" id="antiCapsMinLen" min="4" max="200" /></label>
+              <label class="field"><span>Макс. доля заглавных (%)</span><input type="number" id="antiCapsMaxPct" min="30" max="100" /></label>
+            </div>
+            <div class="switch-row"><div><strong>Антиповтор</strong><small>одно и то же сообщение много раз подряд</small></div><input type="checkbox" id="antiRepeatEnabled" /></div>
+            <div class="grid-2" style="margin-top:10px">
+              <label class="field"><span>Повторов для страйка</span><input type="number" id="antiRepeatThreshold" min="2" max="10" /></label>
+              <label class="field"><span>Окно повторов (секунд)</span><input type="number" id="antiRepeatWindow" min="5" max="600" /></label>
+            </div>
+            <div class="switch-row"><div><strong>Спам символами</strong><small>!!!!! ????? и т.п.</small></div><input type="checkbox" id="antiSymbolsEnabled" /></div>
+            <div class="grid-2" style="margin-top:10px">
+              <label class="field"><span>Мин. длина сообщения</span><input type="number" id="antiSymbolsMinLen" min="4" max="200" /></label>
+              <label class="field"><span>Макс. доля символов (%)</span><input type="number" id="antiSymbolsMaxPct" min="10" max="95" /></label>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>Ссылки</h2>
+            <div class="switch-row"><div><strong>Запрет ссылок</strong><small>Модератор может дать !permit @user на 60 сек</small></div><input type="checkbox" id="antiLinksEnabled" /></div>
+            <div class="switch-row"><div><strong>Подписчикам ссылки разрешены</strong><small>Отдельно от общей настройки exemptSubs</small></div><input type="checkbox" id="antiLinksExemptSubs" /></div>
+            <label class="field" style="margin-top:12px"><span>Разрешённые домены (по одному в строке)</span><textarea id="allowDomainsInput" placeholder="twitch.tv&#10;youtube.com"></textarea></label>
+            <div class="switch-row"><div><strong>Антирейд: всплеск заходов</strong><small>Порог заходов за окно включает щит + slowmode</small></div><input type="checkbox" id="antiRaidEnabled2" /></div>
+            <div class="grid-2" style="margin-top:10px">
+              <label class="field"><span>Заходов для срабатывания</span><input type="number" id="raidBurst" min="3" max="500" /></label>
+              <label class="field"><span>Slowmode при щите (сек.)</span><input type="number" id="raidSlow" min="0" max="600" /></label>
+            </div>
+          </div>
+        </section>
+
+        <section class="tab" id="tab-timers">
+          <div class="card">
+            <h2>Таймеры (Nightbot-style)</h2>
+            <p class="hint">Таймер срабатывает по истечении интервала И только если в чате были сообщения (активный чат — чтобы не постить рекламу в пустоту). Поле «мин. сообщений» — сколько сообщений чата должно пройти с прошлого срабатывания. Сообщения таймера — по одному в строке, бот ротирует их по кругу. Ручной запуск: <code>!timer run &lt;имя&gt;</code> (модераторы).</p>
+            <div id="timersList"></div>
+          </div>
+          <div class="card">
+            <h2>Добавить таймер</h2>
+            <div class="row">
+              <input type="text" id="timerName" placeholder="Название, напр. Соцсети" style="max-width:220px" />
+              <input type="number" id="timerInterval" placeholder="Интервал, мин" min="1" max="240" style="max-width:150px" />
+              <input type="number" id="timerMinMsgs" placeholder="Мин. сообщений" min="0" max="500" style="max-width:160px" />
+            </div>
+            <textarea id="timerMessages" placeholder="Сообщения таймера, каждое с новой строки" style="margin-top:10px"></textarea>
+            <button class="btn" id="addTimerBtn" style="margin-top:10px">Добавить таймер</button>
+          </div>
+        </section>
+
+        <section class="tab" id="tab-points">
+          <div class="card">
+            <h2>Валюта чата (очки)</h2>
+            <div class="grid-3">
+              <label class="field"><span>Название валюты</span><input type="text" id="currencyName" /></label>
+              <label class="field"><span>За сообщение (+)</span><input type="number" id="perMessage" min="0" max="1000" /></label>
+              <label class="field"><span>В минуту активным (+)</span><input type="number" id="perMinute" min="0" max="10000" /></label>
+              <label class="field"><span>Бонус новичку (+)</span><input type="number" id="welcomeBonus" min="0" max="100000" /></label>
+              <label class="field"><span>Комиссия !give (%)</span><input type="number" id="transferTax" min="0" max="50" /></label>
+              <label class="field"><span>Награда розыгрыша (+)</span><input type="number" id="giveawayReward" min="0" max="1000000" /></label>
+            </div>
+            <p class="hint">Уровни считаются от всего заработанного: уровень 1 — со 100 очков, 2 — с 400, 3 — с 900 (корень квадратный). Команды: <code>!points</code> <code>!rank</code> <code>!top5</code> <code>!give @user сумма</code> <code>!gamble сумма</code>. Модераторы: <code>!addpoints</code> <code>!setpoints</code>.</p>
+            <label class="field"><span>Текст приветствия новичка (переменная: $(user))</span><input type="text" id="welcomeMessage" /></label>
+            <div class="switch-row"><div><strong>Приветствовать только один раз</strong><small>Выкл = один раз за сессию бота</small></div><input type="checkbox" id="welcomeOnlyFirst" /></div>
+          </div>
+          <div class="card">
+            <h2>Мини-игры и активности</h2>
+            <div class="switch-row"><div><strong>Розыгрыши (!giveaway, !join)</strong><small>Модератор: !giveaway start &lt;приз&gt; / !giveaway end</small></div><input type="checkbox" id="featGiveaway" /></div>
+            <div class="switch-row"><div><strong>Опросы (!poll, !vote)</strong><small>!poll вопрос | вариант1 | вариант2, голос: !vote 1</small></div><input type="checkbox" id="featPoll" /></div>
+            <div class="switch-row"><div><strong>Азартная игра (!gamble)</strong><small>Ставка от 10, шанс выигрыша 45% (×2)</small></div><input type="checkbox" id="featGamble" /></div>
+          </div>
+          <div class="card">
+            <h2>Топ зрителей (из Supabase)</h2>
+            <p class="hint">Живые данные бота из таблицы <code>bot_state</code> — обновляются ботом каждую минуту.</p>
+            <button class="btn btn-secondary" id="loadTopBtn">Загрузить топ-10</button>
+            <div id="topView" style="margin-top:8px;color:var(--muted);font-size:13px">Нажмите кнопку выше.</div>
+          </div>
+        </section>
+
+        <section class="tab" id="tab-import">
+          <div class="card">
+            <h2>Импорт команд и таймеров из StreamElements</h2>
+            <p style="color:var(--muted);font-size:13px;margin-bottom:14px">Введи имя канала на Twitch — панель загрузит публичные команды и таймеры из StreamElements и добавит их в конфиг (после чего бот подхватит их через Supabase в течение ~10 секунд).</p>
+            <div class="row">
+              <input type="text" id="seChannelInput" value="msp69" placeholder="Имя канала на Twitch" style="max-width:260px" />
+              <button class="btn" id="seImportBtn">Импортировать</button>
+            </div>
+            <div id="seStatus" style="margin-top:12px;font-size:13px;color:var(--muted)"></div>
+          </div>
+        </section>
+
+        <section class="tab" id="tab-export">
+          <div class="card">
+            <h2>Готовый config.json</h2>
+            <p class="hint">Каждое изменение здесь автоматически сохраняется в браузере и отправляется в Supabase (бот применит его в течение ~10 секунд). Скачивание файла нужно только для ручного запуска без Supabase.</p>
+            <textarea class="json-box" id="jsonEditor"></textarea>
+            <div class="row" style="margin-top:12px">
+              <button class="btn" id="applyJsonBtn">Применить JSON из поля</button>
+              <button class="btn btn-secondary" id="resetDefaultBtn">Сбросить к стандарту</button>
+            </div>
+          </div>
+          <div class="card">
+            <h2>Справка по командам бота</h2>
+            <p class="hint" style="line-height:1.7">
+              <strong>Всем:</strong> !points, !rank, !top5, !give, !gamble, !dice, !8ball, !uptime, !followage, !warns, !join, !vote<br>
+              <strong>Модераторам:</strong> !warn @user, !timeout @user [сек], !ban, !unban, !purge N, !slow N / !slowoff, !permit @user, !shield on/off, !clearwarns, !so @user, !addpoints, !setpoints, !addban, !delban, !addcmd, !delcmd, !ad on/off, !ai on/off, !timer run/list, !giveaway start/end, !poll ... | ... | ...
+            </p>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const PASSWORD_HASH = "5b303fed3b36f8a897f8d8626c875103372dcc59a9f95ee98d78b251a834d4b8";
+    const STORAGE_KEY = "msp69bot_config_v2";
+    const AUTH_KEY = "msp69bot_authed";
+    // Supabase проекта msp69bot (publishable-ключ безопасно публиковать при открытых RLS-политиках)
+    const SUPABASE_URL = "https://brunstdvjlpgzmctgxqz.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_a8QPDLDgLQfi9VUMV3pSDQ_-ZEooWkB";
+    const SUPABASE_ROW_ID = "main";
+
+    const DEFAULT_CONFIG = {
+      version: 2,
+      banAction: "timeout", timeoutSeconds: 600,
+      banReason: "Запрещённое слово (автомодерация msp69bot)",
+      exemptMods: true, exemptSubs: false, exemptVip: false, exemptUsers: [],
+      aiEnabled: true,
+      banwords: ["пример_банворда_1", "пример_банворда_2"],
+      adEnabled: true, adIntervalMinutes: 15,
+      ads: [
+        "Подписывайтесь на наш Telegram: https://t.me/your_channel",
+        "Залетайте в Discord-сервер, чтобы не пропускать анонсы стримов!",
+        "Понравился стрим? Не забудь нажать Отслеживать (Follow)!"
+      ],
+      timers: [{ name: "Соцсети", enabled: true, intervalMinutes: 15, minMessages: 10, messages: [
+        "Подписывайтесь на наш Telegram: https://t.me/your_channel",
+        "Залетайте в Discord-сервер, чтобы не пропускать анонсы стримов!",
+        "Понравился стрим? Не забудь нажать Отслеживать (Follow)!"
+      ]}],
+      commands: {
+        "!tg": "Наш Telegram: https://t.me/your_channel",
+        "!socials": "TG: https://t.me/your_channel | Discord: https://discord.gg/your_server",
+        "!discord": "Наш Discord: https://discord.gg/your_server",
+        "!ping": "Бот msp69bot в сети и работает! $(uptime)",
+        "!help": "Доступные команды: !tg, !socials, !discord, !ping, !points, !top5, !uptime, !rank, !give, !dice, !8ball"
+      },
+      commandSettings: {}, defaultCommandCooldownSeconds: 5,
+      moderation: {
+        enabled: true, strikeSystem: true, firstOffense: "warn", warnTimeoutSeconds: 60, maxWarns: 3,
+        deleteMessage: true,
+        warnMessage: "@$(user), предупреждение за нарушение правил чата ($(reason)). Ещё нарушения — будет таймаут.",
+        antiSpam: { enabled: true, maxMessages: 5, windowSeconds: 5, action: "warn" },
+        antiCaps: { enabled: true, minLength: 12, maxPercent: 70, action: "warn" },
+        antiLinks: { enabled: true, action: "warn", exemptSubs: true, allowDomains: ["twitch.tv", "youtube.com", "youtu.be", "t.me", "discord.gg"] },
+        antiRepeat: { enabled: true, minLength: 8, threshold: 3, windowSeconds: 60, action: "warn" },
+        antiSymbols: { enabled: true, minLength: 10, maxPercent: 40, action: "warn" }
+      },
+      antiRaid: { enabled: true, joinBurst: 25, windowSeconds: 60, slowSeconds: 30 },
+      points: { enabled: true, currencyName: "монет", perMinute: 10, perMessage: 1, welcomeBonus: 100, transferTaxPercent: 0, giveawayReward: 500 },
+      welcome: { enabled: true, onlyFirstTime: true, message: "Добро пожаловать на стрим, $(user)! 👋" },
+      features: { giveaway: true, poll: true, gamble: true }
+    };
+
+    function isObj(v) { return v !== null && typeof v === "object" && !Array.isArray(v); }
+    function deepMerge(base, over) {
+      const out = JSON.parse(JSON.stringify(base));
+      if (!isObj(over)) return out;
+      for (const [k, v] of Object.entries(over)) {
+        if (v === undefined) continue;
+        out[k] = isObj(v) && isObj(out[k]) ? deepMerge(out[k], v) : v;
+      }
+      return out;
+    }
+    function normalize(cfg) { return deepMerge(DEFAULT_CONFIG, isObj(cfg) ? cfg : {}); }
+
+    function loadConfig() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY) || localStorage.getItem("msp69bot_config_v1");
+        if (saved) return normalize(JSON.parse(saved));
+      } catch {}
+      return JSON.parse(JSON.stringify(DEFAULT_CONFIG));
+    }
+
+    let config = loadConfig();
+    let lastSupabaseUpdatedAt = null;
+    let saveTimer = null;
+
+    function saveConfig(msg) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
+      render();
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(pushToSupabase, 400);
+      if (msg) showToast(msg);
+    }
+
+    function setSync(state, text) {
+      const dot = document.getElementById("syncDot");
+      const el = document.getElementById("syncText");
+      dot.className = "sync-dot" + (state === "ok" ? " ok" : state === "bad" ? " bad" : "");
+      el.textContent = text;
+    }
+
+    async function pushToSupabase() {
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/bot_config?on_conflict=id`, {
+          method: "POST",
+          headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}`, "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" },
+          body: JSON.stringify({ id: SUPABASE_ROW_ID, config, updated_at: new Date().toISOString() }),
+        });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        lastSupabaseUpdatedAt = new Date().toISOString();
+        setSync("ok", "Supabase: синхронизировано " + new Date().toLocaleTimeString("ru-RU"));
+        return true;
+      } catch (e) {
+        setSync("bad", "Supabase: ОШИБКА отправки");
+        showToast("Ошибка Supabase: " + e.message);
+        return false;
+      }
+    }
+
+    async function pullFromSupabase(silent) {
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/bot_config?id=eq.${encodeURIComponent(SUPABASE_ROW_ID)}&select=config,updated_at`, {
+          headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` },
+        });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const rows = await res.json();
+        const row = rows && rows[0];
+        if (row && row.config) {
+          if (lastSupabaseUpdatedAt && row.updated_at && row.updated_at <= lastSupabaseUpdatedAt) return;
+          lastSupabaseUpdatedAt = row.updated_at;
+          config = normalize(row.config);
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
+          render();
+          setSync("ok", "Supabase: загружено " + new Date(row.updated_at).toLocaleTimeString("ru-RU"));
+          if (!silent) showToast("Загружено из Supabase");
+        } else {
+          setSync("ok", "Supabase: пусто — отправляю текущий конфиг");
+          pushToSupabase();
+        }
+      } catch (e) {
+        setSync("bad", "Supabase: ОШИБКА загрузки");
+        if (!silent) showToast("Ошибка Supabase: " + e.message);
+      }
+    }
+
+    function showToast(text) {
+      const el = document.getElementById("toast");
+      el.textContent = text; el.style.display = "block";
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => (el.style.display = "none"), 2400);
+    }
+
+    async function sha256(str) {
+      const buf = new TextEncoder().encode(str);
+      const hash = await crypto.subtle.digest("SHA-256", buf);
+      return Array.from(new Uint8Array(hash)).map((b) => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    function showApp() {
+      document.getElementById("loginScreen").style.display = "none";
+      document.getElementById("app").style.display = "block";
+      render();
+      pullFromSupabase(true);
+      setInterval(() => {
+        const tag = document.activeElement && document.activeElement.tagName;
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return; // не перебивать редактирование
+        pullFromSupabase(true);
+      }, 30000);
+    }
+
+    if (sessionStorage.getItem(AUTH_KEY) === "1") showApp();
+
+    document.getElementById("loginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const val = document.getElementById("passwordInput").value;
+      const err = document.getElementById("loginError");
+      const hashed = await sha256(val);
+      if (hashed === PASSWORD_HASH) { sessionStorage.setItem(AUTH_KEY, "1"); err.textContent = ""; showApp(); }
+      else err.textContent = "Неверный пароль";
+    });
+    document.getElementById("logoutBtn").addEventListener("click", () => { sessionStorage.removeItem(AUTH_KEY); location.reload(); });
+    document.getElementById("pullBtn").addEventListener("click", () => pullFromSupabase(false));
+
+    const titles = { dashboard: "Обзор", commands: "Команды", moderation: "Модерация и банворды", timers: "Таймеры", points: "Очки и приведы", import: "Импорт из StreamElements", export: "config.json и справка" };
+    document.querySelectorAll(".nav-btn[data-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const tab = btn.dataset.tab;
+        document.querySelectorAll(".nav-btn[data-tab]").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        document.querySelectorAll(".tab").forEach((t) => t.classList.remove("active"));
+        document.getElementById("tab-" + tab).classList.add("active");
+        document.getElementById("pageTitle").textContent = titles[tab] || tab;
+        if (tab === "points") loadTopView();
+      });
+    });
+
+    function bindCheck(id, get, set, msg) {
+      document.getElementById(id).addEventListener("change", (e) => { set(e.target.checked); saveConfig(msg || "Сохранено"); });
+    }
+    function bindNum(id, get, set, msg) {
+      document.getElementById(id).addEventListener("change", (e) => { const v = Number(e.target.value); if (!Number.isNaN(v)) { set(v); saveConfig(msg || "Сохранено"); } });
+    }
+    function bindText(id, set, msg) {
+      document.getElementById(id).addEventListener("change", (e) => { set(e.target.value); saveConfig(msg || "Сохранено"); });
+    }
+
+    // --- Привязки контролов (после normalize все ветки конфига существуют) ---
+    bindCheck("aiEnabled", null, (v) => (config.aiEnabled = v));
+    bindCheck("modEnabled", null, (v) => (config.moderation.enabled = v));
+    bindCheck("strikeSystem", null, (v) => (config.moderation.strikeSystem = v));
+    bindCheck("pointsEnabled", null, (v) => (config.points.enabled = v));
+    bindCheck("welcomeEnabled", null, (v) => (config.welcome.enabled = v));
+    bindCheck("antiRaidEnabled", null, (v) => (config.antiRaid.enabled = v));
+    bindCheck("antiRaidEnabled2", null, (v) => (config.antiRaid.enabled = v));
+    bindCheck("exemptMods", null, (v) => (config.exemptMods = v));
+    bindCheck("exemptSubs", null, (v) => (config.exemptSubs = v));
+    bindCheck("exemptVip", null, (v) => (config.exemptVip = v));
+    bindCheck("deleteMessage", null, (v) => (config.moderation.deleteMessage = v));
+    bindCheck("antiSpamEnabled", null, (v) => (config.moderation.antiSpam.enabled = v));
+    bindCheck("antiCapsEnabled", null, (v) => (config.moderation.antiCaps.enabled = v));
+    bindCheck("antiRepeatEnabled", null, (v) => (config.moderation.antiRepeat.enabled = v));
+    bindCheck("antiSymbolsEnabled", null, (v) => (config.moderation.antiSymbols.enabled = v));
+    bindCheck("antiLinksEnabled", null, (v) => (config.moderation.antiLinks.enabled = v));
+    bindCheck("antiLinksExemptSubs", null, (v) => (config.moderation.antiLinks.exemptSubs = v));
+    bindCheck("welcomeOnlyFirst", null, (v) => (config.welcome.onlyFirstTime = v));
+    bindCheck("featGiveaway", null, (v) => (config.features.giveaway = v));
+    bindCheck("featPoll", null, (v) => (config.features.poll = v));
+    bindCheck("featGamble", null, (v) => (config.features.gamble = v));
+
+    document.getElementById("banAction").addEventListener("change", (e) => { config.banAction = e.target.value; saveConfig("Сохранено"); });
+    document.getElementById("defaultFilterAction").addEventListener("change", (e) => {
+      const a = e.target.value;
+      config.moderation.antiSpam.action = a; config.moderation.antiCaps.action = a;
+      config.moderation.antiLinks.action = a; config.moderation.antiRepeat.action = a; config.moderation.antiSymbols.action = a;
+      saveConfig("Действие фильтров обновлено");
+    });
+
+    bindNum("timeoutSeconds", null, (v) => (config.timeoutSeconds = Math.max(1, v)));
+    bindNum("defaultCooldown", null, (v) => (config.defaultCommandCooldownSeconds = Math.max(0, v)));
+    bindNum("warnTimeoutSeconds", null, (v) => (config.moderation.warnTimeoutSeconds = Math.max(1, v)));
+    bindNum("maxWarns", null, (v) => (config.moderation.maxWarns = Math.max(1, v)));
+    bindNum("antiSpamMax", null, (v) => (config.moderation.antiSpam.maxMessages = Math.max(2, v)));
+    bindNum("antiSpamWindow", null, (v) => (config.moderation.antiSpam.windowSeconds = Math.max(1, v)));
+    bindNum("antiCapsMinLen", null, (v) => (config.moderation.antiCaps.minLength = Math.max(1, v)));
+    bindNum("antiCapsMaxPct", null, (v) => (config.moderation.antiCaps.maxPercent = Math.max(1, v)));
+    bindNum("antiRepeatThreshold", null, (v) => (config.moderation.antiRepeat.threshold = Math.max(2, v)));
+    bindNum("antiRepeatWindow", null, (v) => (config.moderation.antiRepeat.windowSeconds = Math.max(1, v)));
+    bindNum("antiSymbolsMinLen", null, (v) => (config.moderation.antiSymbols.minLength = Math.max(1, v)));
+    bindNum("antiSymbolsMaxPct", null, (v) => (config.moderation.antiSymbols.maxPercent = Math.max(1, v)));
+    bindNum("raidBurst", null, (v) => (config.antiRaid.joinBurst = Math.max(1, v)));
+    bindNum("raidSlow", null, (v) => (config.antiRaid.slowSeconds = Math.max(0, v)));
+    bindNum("perMessage", null, (v) => (config.points.perMessage = Math.max(0, v)));
+    bindNum("perMinute", null, (v) => (config.points.perMinute = Math.max(0, v)));
+    bindNum("welcomeBonus", null, (v) => (config.points.welcomeBonus = Math.max(0, v)));
+    bindNum("transferTax", null, (v) => (config.points.transferTaxPercent = Math.max(0, v)));
+    bindNum("giveawayReward", null, (v) => (config.points.giveawayReward = Math.max(0, v)));
+
+    bindText("banReason", (v) => (config.banReason = v));
+    bindText("warnMessage", (v) => (config.moderation.warnMessage = v));
+    bindText("currencyName", (v) => (config.points.currencyName = v));
+    bindText("welcomeMessage", (v) => (config.welcome.message = v));
+    document.getElementById("exemptUsersInput").addEventListener("change", (e) => {
+      config.exemptUsers = e.target.value.split(/\r?\n/).map((s) => s.trim().toLowerCase()).filter(Boolean);
+      saveConfig("Исключения обновлены");
+    });
+    document.getElementById("allowDomainsInput").addEventListener("change", (e) => {
+      config.moderation.antiLinks.allowDomains = e.target.value.split(/[\s,]+/).map((s) => s.trim().toLowerCase()).filter(Boolean);
+      saveConfig("Разрешённые домены обновлены");
+    });
+
+    // Команды
+    document.getElementById("addCmdBtn").addEventListener("click", () => {
+      let name = document.getElementById("cmdName").value.trim().toLowerCase();
+      const text = document.getElementById("cmdText").value.trim();
+      if (!name || !text) return;
+      if (!name.startsWith("!")) name = "!" + name;
+      const cd = Math.max(0, Number(document.getElementById("cmdCooldown").value) || 0);
+      const lvl = document.getElementById("cmdLevel").value;
+      if (cd > 0 || lvl !== "everyone") config.commands[name] = { response: text, cooldownSeconds: cd, userLevel: lvl };
+      else config.commands[name] = text;
+      document.getElementById("cmdName").value = ""; document.getElementById("cmdText").value = "";
+      document.getElementById("cmdCooldown").value = "";
+      saveConfig("Команда " + name + " сохранена");
+    });
+
+    // Банворды
+    document.getElementById("addBanBtn").addEventListener("click", () => {
+      const word = document.getElementById("banwordInput").value.trim().toLowerCase();
+      if (!word) return;
+      if (!config.banwords.includes(word)) { config.banwords.push(word); saveConfig("Банворд добавлен"); }
+      document.getElementById("banwordInput").value = "";
+    });
+
+    // Таймеры
+    document.getElementById("addTimerBtn").addEventListener("click", () => {
+      const name = document.getElementById("timerName").value.trim() || "Таймер";
+      const interval = Math.max(1, Number(document.getElementById("timerInterval").value) || 15);
+      const minMsgs = Math.max(0, Number(document.getElementById("timerMinMsgs").value) || 0);
+      const messages = document.getElementById("timerMessages").value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+      if (!messages.length) { showToast("Добавьте хотя бы одно сообщение"); return; }
+      config.timers.push({ name, enabled: true, intervalMinutes: interval, minMessages: minMsgs, messages });
+      document.getElementById("timerName").value = ""; document.getElementById("timerMessages").value = "";
+      saveConfig("Таймер добавлен");
+    });
+
+    // Топ зрителей из bot_state
+    async function loadTopView() {
+      const el = document.getElementById("topView");
+      el.textContent = "Загрузка из Supabase…";
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/bot_state?id=eq.${encodeURIComponent(SUPABASE_ROW_ID)}&select=state,updated_at`, {
+          headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` },
+        });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const rows = await res.json();
+        const users = rows && rows[0] && rows[0].state && rows[0].state.users;
+        if (!users || !Object.keys(users).length) { el.textContent = "Данных пока нет — бот ещё не запущен или очки не начислялись."; return; }
+        const top = Object.values(users).sort((a, b) => b.balance - a.balance).slice(0, 10);
+        const body = top.map((u, i) => `<tr><td>${i + 1}</td><td>${escapeHtml(u.name || "?")}</td><td>${u.balance}</td><td>${u.messages || 0}</td></tr>`).join("");
+        el.innerHTML = `<table><thead><tr><th>#</th><th>Зритель</th><th>Баланс</th><th>Сообщений</th></tr></thead><tbody>${body}</tbody></table><div style="margin-top:8px">Обновлено: ${new Date(rows[0].updated_at).toLocaleString("ru-RU")}</div>`;
+      } catch (e) { el.textContent = "Ошибка: " + e.message; }
+    }
+    document.getElementById("loadTopBtn").addEventListener("click", loadTopView);
+    function escapeHtml(s) { return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+
+    // Импорт из StreamElements
+    document.getElementById("seImportBtn").addEventListener("click", async () => {
+      const channel = document.getElementById("seChannelInput").value.trim().toLowerCase();
+      const statusEl = document.getElementById("seStatus");
+      if (!channel) return;
+      statusEl.textContent = "Загрузка данных из StreamElements...";
+      try {
+        const chRes = await fetch(`https://api.streamelements.com/kappa/v2/channels/${encodeURIComponent(channel)}`);
+        if (!chRes.ok) throw new Error("Канал не найден в StreamElements (" + chRes.status + ")");
+        const chData = await chRes.json();
+        const channelId = chData._id;
+        let importedCmds = 0, importedTimers = 0;
+        const cmdRes = await fetch(`https://api.streamelements.com/kappa/v2/bot/commands/${channelId}/public`);
+        if (cmdRes.ok) {
+          const cmds = await cmdRes.json();
+          if (Array.isArray(cmds)) cmds.forEach((c) => {
+            if (c.command && c.reply) {
+              const name = c.command.startsWith("!") ? c.command.toLowerCase() : "!" + c.command.toLowerCase();
+              config.commands[name] = c.reply; importedCmds++;
+            }
+          });
+        }
+        const tmrRes = await fetch(`https://api.streamelements.com/kappa/v2/bot/timers/${channelId}/public`);
+        if (tmrRes.ok) {
+          const timers = await tmrRes.json();
+          if (Array.isArray(timers)) timers.forEach((t) => {
+            const msg = t.message || (Array.isArray(t.messages) ? t.messages[0] : null);
+            if (msg) {
+              if (!Array.isArray(config.timers) || !config.timers.length) config.timers = [{ name: "Импорт SE", enabled: true, intervalMinutes: 15, minMessages: 10, messages: [] }];
+              if (!config.timers[0].messages.includes(msg)) { config.timers[0].messages.push(msg); importedTimers++; }
+            }
+          });
+        }
+        saveConfig(`Импортировано: ${importedCmds} команд, ${importedTimers} таймеров`);
+        statusEl.style.color = "var(--green)";
+        statusEl.textContent = `Готово! Импортировано команд: ${importedCmds}, сообщений таймеров: ${importedTimers}. Сохранено и отправлено в Supabase.`;
+      } catch (err) {
+        statusEl.style.color = "#ff6b6b";
+        statusEl.textContent = "Ошибка импорта: " + err.message;
+      }
+    });
+
+    // Экспорт / импорт
+    document.getElementById("downloadConfigBtn").addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(config, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob); a.download = "config.json"; a.click();
+      URL.revokeObjectURL(a.href); showToast("config.json скачан");
+    });
+    document.getElementById("copyConfigBtn").addEventListener("click", async () => {
+      await navigator.clipboard.writeText(JSON.stringify(config, null, 2));
+      showToast("JSON скопирован");
+    });
+    document.getElementById("applyJsonBtn").addEventListener("click", () => {
+      try { config = normalize(JSON.parse(document.getElementById("jsonEditor").value)); saveConfig("JSON применён"); }
+      catch (e) { showToast("Ошибка JSON: " + e.message); }
+    });
+    document.getElementById("resetDefaultBtn").addEventListener("click", () => {
+      config = JSON.parse(JSON.stringify(DEFAULT_CONFIG));
+      saveConfig("Сброшено к стандарту");
+    });
+
+    function cmdResponseText(def) { return typeof def === "string" ? def : (def && def.response) || ""; }
+
+    function render() {
+      config = normalize(config);
+      document.getElementById("statCmds").textContent = Object.keys(config.commands || {}).length;
+      document.getElementById("statBans").textContent = (config.banwords || []).length;
+      document.getElementById("statTimers").textContent = (config.timers || []).filter((t) => t.enabled).length;
+
+      const set = (id, v) => { const el = document.getElementById(id); if (el) el.checked = Boolean(v); };
+      const setVal = (id, v) => { const el = document.getElementById(id); if (el && document.activeElement !== el) el.value = v == null ? "" : v; };
+
+      set("aiEnabled", config.aiEnabled);
+      set("modEnabled", config.moderation.enabled);
+      set("strikeSystem", config.moderation.strikeSystem);
+      set("pointsEnabled", config.points.enabled);
+      set("welcomeEnabled", config.welcome.enabled);
+      set("antiRaidEnabled", config.antiRaid.enabled);
+      set("antiRaidEnabled2", config.antiRaid.enabled);
+      set("exemptMods", config.exemptMods); set("exemptSubs", config.exemptSubs); set("exemptVip", config.exemptVip);
+      set("deleteMessage", config.moderation.deleteMessage);
+      set("antiSpamEnabled", config.moderation.antiSpam.enabled);
+      set("antiCapsEnabled", config.moderation.antiCaps.enabled);
+      set("antiRepeatEnabled", config.moderation.antiRepeat.enabled);
+      set("antiSymbolsEnabled", config.moderation.antiSymbols.enabled);
+      set("antiLinksEnabled", config.moderation.antiLinks.enabled);
+      set("antiLinksExemptSubs", config.moderation.antiLinks.exemptSubs);
+      set("welcomeOnlyFirst", config.welcome.onlyFirstTime);
+      set("featGiveaway", config.features.giveaway); set("featPoll", config.features.poll); set("featGamble", config.features.gamble);
+
+      setVal("banAction", config.banAction || "timeout");
+      setVal("timeoutSeconds", config.timeoutSeconds || 600);
+      setVal("banReason", config.banReason || "");
+      setVal("defaultCooldown", config.defaultCommandCooldownSeconds ?? 5);
+      setVal("warnTimeoutSeconds", config.moderation.warnTimeoutSeconds);
+      setVal("maxWarns", config.moderation.maxWarns);
+      setVal("warnMessage", config.moderation.warnMessage || "");
+      setVal("defaultFilterAction", config.moderation.antiSpam.action || "warn");
+      setVal("antiSpamMax", config.moderation.antiSpam.maxMessages);
+      setVal("antiSpamWindow", config.moderation.antiSpam.windowSeconds);
+      document.getElementById("antiSpamHint").textContent = `лимит ${config.moderation.antiSpam.maxMessages} сообщений за ${config.moderation.antiSpam.windowSeconds} сек`;
+      setVal("antiCapsMinLen", config.moderation.antiCaps.minLength);
+      setVal("antiCapsMaxPct", config.moderation.antiCaps.maxPercent);
+      setVal("antiRepeatThreshold", config.moderation.antiRepeat.threshold);
+      setVal("antiRepeatWindow", config.moderation.antiRepeat.windowSeconds);
+      setVal("antiSymbolsMinLen", config.moderation.antiSymbols.minLength);
+      setVal("antiSymbolsMaxPct", config.moderation.antiSymbols.maxPercent);
+      setVal("raidBurst", config.antiRaid.joinBurst);
+      setVal("raidSlow", config.antiRaid.slowSeconds);
+      setVal("currencyName", config.points.currencyName || "");
+      setVal("perMessage", config.points.perMessage);
+      setVal("perMinute", config.points.perMinute);
+      setVal("welcomeBonus", config.points.welcomeBonus);
+      setVal("transferTax", config.points.transferTaxPercent);
+      setVal("giveawayReward", config.points.giveawayReward);
+      setVal("welcomeMessage", config.welcome.message || "");
+      setVal("exemptUsersInput", (config.exemptUsers || []).join("\n"));
+      setVal("allowDomainsInput", (config.moderation.antiLinks.allowDomains || []).join("\n"));
+
+      // Команды
+      const cmdBody = document.getElementById("commandsTable");
+      cmdBody.innerHTML = "";
+      Object.entries(config.commands || {}).forEach(([k, v]) => {
+        const tr = document.createElement("tr");
+        const resp = cmdResponseText(v);
+        const meta = [];
+        if (v && typeof v === "object") {
+          if (v.userLevel && v.userLevel !== "everyone") meta.push(v.userLevel);
+          if (v.cooldownSeconds > 0) meta.push(`cd ${v.cooldownSeconds}с`);
+        }
+        tr.innerHTML = `<td><span class="cmd-badge"></span>${meta.map((m) => `<span class="mini-badge"></span>`).join("")}</td><td></td><td><button class="btn btn-danger">Удалить</button></td>`;
+        tr.querySelector(".cmd-badge").textContent = k;
+        tr.querySelectorAll(".mini-badge").forEach((el, i) => (el.textContent = meta[i]));
+        tr.children[1].textContent = resp;
+        tr.querySelector("button").addEventListener("click", () => { delete config.commands[k]; saveConfig("Команда удалена"); });
+        cmdBody.appendChild(tr);
+      });
+
+      // Банворды
+      const bansEl = document.getElementById("banwordsList");
+      bansEl.innerHTML = "";
+      (config.banwords || []).forEach((w, i) => {
+        const chip = document.createElement("span"); chip.className = "chip";
+        const span = document.createElement("span"); span.textContent = w;
+        const btn = document.createElement("button"); btn.textContent = "×";
+        btn.addEventListener("click", () => { config.banwords.splice(i, 1); saveConfig("Банворд удалён"); });
+        chip.append(span, btn); bansEl.appendChild(chip);
+      });
+
+      // Таймеры
+      const timersEl = document.getElementById("timersList");
+      timersEl.innerHTML = "";
+      (config.timers || []).forEach((t, idx) => {
+        const card = document.createElement("div"); card.className = "timer-card";
+        card.innerHTML = `
+          <div class="row">
+            <input type="text" class="t-name" style="max-width:220px" />
+            <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)"><input type="checkbox" class="t-enabled" /> включён</label>
+            <input type="number" class="t-interval" min="1" max="240" style="max-width:130px" title="Интервал, мин" />
+            <span style="color:var(--muted);font-size:13px">мин, мин. сообщений:</span>
+            <input type="number" class="t-minmsgs" min="0" max="500" style="max-width:110px" />
+            <button class="btn btn-danger t-delete">Удалить</button>
+          </div>
+          <textarea class="t-messages" style="margin-top:10px" placeholder="Сообщения, по одному в строке"></textarea>`;
+        card.querySelector(".t-name").value = t.name || "";
+        card.querySelector(".t-enabled").checked = t.enabled !== false;
+        card.querySelector(".t-interval").value = t.intervalMinutes || 15;
+        card.querySelector(".t-minmsgs").value = t.minMessages || 0;
+        card.querySelector(".t-messages").value = (t.messages || []).join("\n");
+        card.querySelector(".t-name").addEventListener("change", (e) => { t.name = e.target.value.trim() || "Таймер"; saveConfig("Таймер обновлён"); });
+        card.querySelector(".t-enabled").addEventListener("change", (e) => { t.enabled = e.target.checked; saveConfig("Таймер обновлён"); });
+        card.querySelector(".t-interval").addEventListener("change", (e) => { t.intervalMinutes = Math.max(1, Number(e.target.value) || 15); saveConfig("Таймер обновлён"); });
+        card.querySelector(".t-minmsgs").addEventListener("change", (e) => { t.minMessages = Math.max(0, Number(e.target.value) || 0); saveConfig("Таймер обновлён"); });
+        card.querySelector(".t-messages").addEventListener("change", (e) => {
+          t.messages = e.target.value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+          saveConfig("Таймер обновлён");
+        });
+        card.querySelector(".t-delete").addEventListener("click", () => { config.timers.splice(idx, 1); saveConfig("Таймер удалён"); });
+        timersEl.appendChild(card);
+      });
+      if (!(config.timers || []).length) {
+        const p = document.createElement("p");
+        p.style.color = "var(--muted)"; p.style.fontSize = "13px";
+        p.textContent = "Таймеров нет. Если список пуст, бот использует legacy-рекламу из поля ads в config.json.";
+        timersEl.appendChild(p);
+      }
+
+      setVal("jsonEditor", JSON.stringify(config, null, 2));
+    }
+  </script>
+</body>
+</html>
