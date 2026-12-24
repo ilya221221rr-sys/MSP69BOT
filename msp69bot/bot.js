@@ -15,6 +15,7 @@ const { StateStore } = require('./lib/state');
 const { SayQueue } = require('./lib/queue');
 const { AiModerator } = require('./lib/ai');
 const { TimerScheduler } = require('./lib/timers');
+const { importFromStreamElements, mergeImported } = require('./lib/streamelements');
 
 const CONFIG_PATH = path.join(__dirname, 'config.json');
 const DATA_DIR = path.join(__dirname, 'data');
@@ -106,7 +107,60 @@ let lastMessageAt = 0;
 let shieldUntil = 0; // антирейд-щит активен до...
 const sessionGreeted = new Set();
 const joinTimestamps = []; // для антирейд-детекта по join-событиям
-let giveaway = null; // {prize, participants:Set}
+let giveaway = null; // {prize, participants:Set, channel, lastAnnounceAt}
+
+function giveawaySettings() {
+  const cfg = getConfig();
+  const g = cfg.giveaway || {};
+  return {
+    enabled: g.enabled !== false && cfg.features?.giveaway !== false,
+    rewardPoints: Math.max(0, Number(g.rewardPoints) || Number(cfg.points?.giveawayReward) || 500),
+    announceEveryMinutes: Math.max(0, Number(g.announceEveryMinutes) || 0),
+    startMessage: g.startMessage || '🎁 РОЗЫГРЫШ! Приз: $(prize). Напишите !join, чтобы участвовать!',
+    joinMessage: g.joinMessage || '',
+    syncMessage: g.syncMessage || '',
+    winnerMessage: g.winnerMessage || '🎉 Победитель розыгрыша $(prize) — @$(winner)! Участников: $(count).',
+    noParticipantsMessage: g.noParticipantsMessage || '🎁 Розыгрыш завершён: участников не было.',
+  };
+}
+
+function giveawaySay(template, extra = {}) {
+  if (!template) return Promise.resolve();
+  const settings = giveawaySettings();
+  const channelName = extra.channel || giveaway?.channel;
+  if (!channelName) return Promise.resolve();
+  const ctx = {
+    username: extra.user || '', displayName: extra.user || '', channel: String(channelName).replace(/^#/, ''),
+    touser: '', count: giveaway ? giveaway.participants.size : (extra.count || 0),
+    prize: extra.prize || giveaway?.prize || '', winner: extra.winner || '',
+    reward: extra.reward ?? settings.rewardPoints,
+  };
+  return say(channelName, substituteVariables(template, ctx));
+}
+
+async function joinGiveaway(channel, username, displayName) {
+  if (!giveaway) return false;
+  const login2 = String(username).toLowerCase();
+  const isNew = !giveaway.participants.has(login2);
+  giveaway.participants.add(login2);
+  if (isNew) {
+    const settings = giveawaySettings();
+    if (settings.joinMessage) await giveawaySay(settings.joinMessage, { user: displayName, channel });
+  }
+  return true;
+}
+
+// Периодический синхрон розыгрыша с чатом: число участников + призыв писать !join
+function maybeAnnounceGiveaway() {
+  if (!giveaway) return;
+  const settings = giveawaySettings();
+  if (!settings.enabled || !settings.announceEveryMinutes || !settings.syncMessage) return;
+  const now = Date.now();
+  if (now - giveaway.lastAnnounceAt >= settings.announceEveryMinutes * 60 * 1000) {
+    giveaway.lastAnnounceAt = now;
+    giveawaySay(settings.syncMessage, { channel: giveaway.channel }).catch(() => {});
+  }
+}
 let poll = null; // {question, options[], votes:Map}
 const gambleCooldowns = new Cooldowns();
 const builtinCooldowns = new Cooldowns();
@@ -222,6 +276,7 @@ async function refreshChannelInfo() {
         game: info?.game || chan?.game || '',
         startedAt: info?.startedAt || null,
         viewerCount: info?.viewerCount || 0,
+        live: Boolean(info),
       });
     } catch { /* не критично */ }
   }
@@ -340,6 +395,32 @@ async function handleModBuiltin(channel, tags, username, displayName, cmd, args,
       await say(channel, `@${displayName}, команда ${name} удалена.`);
       logger.config(`[${channel}] ${username} удалил команду ${name}`);
     } else await say(channel, `@${displayName}, команда ${name} не найдена.`);
+    return true;
+  }
+  if (cmd === '!togglecmd' && args.length) {
+    const name = normalizeCmdName(args[0]);
+    const def = config.commands[name];
+    if (!def) { await say(channel, `@${displayName}, команда ${name} не найдена.`); return true; }
+    const currentlyEnabled = typeof def === 'string' ? true : def.enabled !== false;
+    if (typeof def === 'string') config.commands[name] = { response: def, enabled: !currentlyEnabled };
+    else def.enabled = !currentlyEnabled;
+    persistConfig();
+    await say(channel, `@${displayName}, команда ${name} ${currentlyEnabled ? 'выключена ⛔' : 'включена ✅'}.`);
+    logger.config(`[${channel}] ${username} ${currentlyEnabled ? 'выключил' : 'включил'} команду ${name}`);
+    return true;
+  }
+  if (cmd === '!importse') {
+    const targetChannel = parseUserArg(args) || CHANNELS[0];
+    try {
+      await say(channel, `@${displayName}, импортирую команды и таймеры из StreamElements (${targetChannel})...`);
+      const imported = await importFromStreamElements(targetChannel);
+      const res = mergeImported(config, imported);
+      persistConfig();
+      await say(channel, `@${displayName}, импорт из StreamElements завершён: команд ${res.importedCmds}, таймеров ${res.importedTimers}.${imported.errors.length ? ' Ошибки: ' + imported.errors.join('; ') : ''}`);
+      logger.config(`[${channel}] ${username} импортировал из StreamElements (${targetChannel}): команд ${res.importedCmds}, таймеров ${res.importedTimers}`);
+    } catch (err) {
+      await say(channel, `@${displayName}, ошибка импорта из StreamElements: ${err.message}`);
+    }
     return true;
   }
   if (cmd === '!ad' && args.length === 1) {
@@ -495,12 +576,13 @@ async function handleModBuiltin(channel, tags, username, displayName, cmd, args,
     }
     return true;
   }
-  if (cmd === '!giveaway' && cfg.features?.giveaway !== false && args.length) {
+  if (cmd === '!giveaway' && giveawaySettings().enabled && args.length) {
     const sub = args[0].toLowerCase();
+    const settings = giveawaySettings();
     if (sub === 'start') {
       const prize = args.slice(1).join(' ') || 'приз';
-      giveaway = { prize, participants: new Set() };
-      await say(channel, `🎁 РОЗЫГРЫШ! Приз: ${prize}. Напишите !join, чтобы участвовать! Победитель получит ${cfg.points.giveawayReward || 500} ${cfg.points.currencyName} + приз!`);
+      giveaway = { prize, participants: new Set(), channel, lastAnnounceAt: Date.now() };
+      await giveawaySay(settings.startMessage, { channel, user: displayName });
       logger.mod(`[${channel}] ${username} запустил розыгрыш: ${prize}`);
       return true;
     }
@@ -508,19 +590,22 @@ async function handleModBuiltin(channel, tags, username, displayName, cmd, args,
       if (!giveaway) { await say(channel, `@${displayName}, розыгрыш не активен.`); return true; }
       const parts = [...giveaway.participants];
       const prizeName = giveaway.prize;
+      const endedChannel = giveaway.channel;
       giveaway = null;
-      if (!parts.length) { await say(channel, `🎁 Розыгрыш "${prizeName}" завершён: участников не было.`); return true; }
+      if (!parts.length) {
+        await giveawaySay(settings.noParticipantsMessage, { channel: endedChannel, user: displayName, prize: prizeName, count: 0 });
+        return true;
+      }
       const winner = parts[Math.floor(Math.random() * parts.length)];
-      const reward = cfg.points.giveawayReward || 500;
-      if (cfg.points.enabled) { points.add(winner, reward, { earn: true }); store.markDirty(); }
-      await say(channel, `🎉 Победитель розыгрыша "${prizeName}" — @${winner}! Участников было: ${parts.length}. Приз + ${reward} ${cfg.points.currencyName} начислены!`);
+      const reward = settings.rewardPoints;
+      if (cfg.points.enabled && reward > 0) { points.add(winner, reward, { earn: true }); store.markDirty(); }
+      await giveawaySay(settings.winnerMessage, { channel: endedChannel, user: displayName, winner, prize: prizeName, count: parts.length, reward });
       logger.mod(`[${channel}] Розыгрыш "${prizeName}": победитель ${winner} из ${parts.length}`);
       return true;
     }
     if (sub === 'join') {
       if (!giveaway) { await say(channel, `@${displayName}, розыгрыш сейчас не идёт.`); return true; }
-      giveaway.participants.add(login);
-      await say(channel, `@${displayName}, вы участвуете в розыгрыше "${giveaway.prize}"! Всего участников: ${giveaway.participants.size}`);
+      await joinGiveaway(channel, login, displayName);
       return true;
     }
     return true;
@@ -633,10 +718,9 @@ async function handlePublicBuiltin(channel, tags, username, displayName, cmd, ar
     return true;
   }
   if (cmd === '!join') {
-    if (cfg.features?.giveaway === false) return true;
+    if (!giveawaySettings().enabled) return true;
     if (!giveaway) { await say(channel, `@${displayName}, розыгрыш сейчас не идёт.`); return true; }
-    giveaway.participants.add(login);
-    await say(channel, `@${displayName}, вы участвуете в розыгрыше "${giveaway.prize}"! Всего участников: ${giveaway.participants.size}`);
+    await joinGiveaway(channel, login, displayName);
     return true;
   }
   if (cmd === '!vote') {
@@ -799,14 +883,18 @@ client.on('join', (channel, username) => {
 
 let intervalsStarted = false;
 client.on('connected', async (address, port) => {
-  logger.info(`Бот ${BOT_USERNAME} подключён к ${address}:${port} (каналы: ${CHANNELS.join(', ')})`);
+  logger.info(`Бот ${BOT_USERNAME} подключён к ${address}:${port} (каналы: ${CHANNELS.join(', ')}). Автор сообщений в чате = владелец OAUTH_TOKEN из .env — токен должен быть выдан аккаунту бота!`);
   try { await fs.promises.mkdir(DATA_DIR, { recursive: true }); } catch { /* ignore */ }
 
   // Helix: проверяем доступность и запоминаем ID бота
   if (helix.enabled) {
     try {
       const me = await helix.me();
-      logger.info(`Helix доступен (бот: ${me.login}, id: ${me.id}) — модерация через REST API`);
+      if (String(me.login).toLowerCase() !== BOT_USERNAME) {
+        logger.error(`ВНИМАНИЕ: OAUTH_TOKEN в .env принадлежит аккаунту "${me.login}", а BOT_USERNAME="${BOT_USERNAME}". Twitch определяет автора сообщений по токену, поэтому сейчас ВСЕ сообщения бота идут ОТ ИМЕНИ ${String(me.login).toUpperCase()}! Чтобы бот писал от своего имени: зайди на twitchtokengenerator.com именно с аккаунта бота ${BOT_USERNAME}, сгенерируй новый токен с нужными правами, вставь его в .env (OAUTH_TOKEN) и перезапусти бота.`);
+      } else {
+        logger.info(`Helix доступен (бот: ${me.login}, id: ${me.id}) — модерация через REST API, сообщения в чат идут от имени бота`);
+      }
     } catch (err) {
       logger.warn(`Helix недоступен (${err.message}) — модерация через tmi.js. Проверь TWITCH_CLIENT_ID и права токена.`);
     }
@@ -847,7 +935,9 @@ client.on('connected', async (address, port) => {
 
   // Таймеры: тикаем каждые 30 секунд
   setInterval(() => {
-    timers.tick({ messagesTotal, lastMessageAt }).catch((err) => logger.error(`Таймеры: ${err.message}`));
+    const firstInfo = channelInfo.get('#' + CHANNELS[0]);
+    timers.tick({ messagesTotal, lastMessageAt, isLive: firstInfo ? firstInfo.live : null }).catch((err) => logger.error(`Таймеры: ${err.message}`));
+    maybeAnnounceGiveaway();
   }, 30000);
   logger.info(`Таймеры запущены (активных: ${effectiveTimers(config).filter((t) => t.enabled).length})`);
 });

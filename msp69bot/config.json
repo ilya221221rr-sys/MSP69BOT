@@ -29,7 +29,10 @@
         "Подписывайтесь на наш Telegram: https://t.me/your_channel",
         "Залетайте в Discord-сервер, чтобы не пропускать анонсы стримов!",
         "Понравился стрим? Не забудь нажать Отслеживать (Follow)!"
-      ]
+      ],
+      "onlineMinutes": 15,
+      "offlineMinutes": 30,
+      "chatLines": 10
     }
   ],
   "commands": {
@@ -111,5 +114,15 @@
     "giveaway": true,
     "poll": true,
     "gamble": true
+  },
+  "giveaway": {
+    "enabled": true,
+    "rewardPoints": 500,
+    "announceEveryMinutes": 3,
+    "startMessage": "🎁 РОЗЫГРЫШ! Приз: $(prize). Напишите !join, чтобы участвовать! Победитель получит $(reward) монет!",
+    "joinMessage": "@$(user), вы участвуете в розыгрыше «$(prize)»! Всего участников: $(count). Удачи! 🍀",
+    "syncMessage": "🎁 Розыгрыш «$(prize)» ещё идёт! Участников уже: $(count). Чтобы участвовать, напишите !join в чат!",
+    "winnerMessage": "🎉 Победитель розыгрыша «$(prize)» — @$(winner)! Участников было: $(count). Приз и $(reward) монет у его обладателя!",
+    "noParticipantsMessage": "🎁 Розыгрыш «$(prize)» завершён: участников не было. В следующий раз обязательно поучаствуйте — просто напишите !join!"
   }
 }

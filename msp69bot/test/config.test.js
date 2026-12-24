@@ -48,3 +48,25 @@ test('DEFAULT_CONFIG валиден и полон', () => {
   assert.ok(DEFAULT_CONFIG.commands['!tg']);
   assert.equal(DEFAULT_CONFIG.moderation.strikeSystem, true);
 });
+
+test('giveaway: дефолты шаблонов есть, флаг синхронизируется с features.giveaway', () => {
+  const a = mergeConfig({ features: { giveaway: false }, commands: {}, banwords: [] }).config;
+  assert.equal(a.giveaway.enabled, false);
+  assert.match(a.giveaway.syncMessage, /!join/);
+  assert.match(a.giveaway.winnerMessage, /\$\(winner\)/);
+  const b = mergeConfig({ giveaway: { enabled: false }, commands: {}, banwords: [] }).config;
+  assert.equal(b.features.giveaway, false);
+});
+
+test('effectiveTimers: online/offline/chatLines + legacy-алиасы', () => {
+  const { config } = mergeConfig({
+    timers: [{ name: 'N', onlineMinutes: 20, offlineMinutes: 120, chatLines: 5, messages: ['m'] }],
+    commands: {}, banwords: [],
+  });
+  const t = effectiveTimers(config)[0];
+  assert.equal(t.onlineMinutes, 20);
+  assert.equal(t.offlineMinutes, 120);
+  assert.equal(t.chatLines, 5);
+  assert.equal(t.intervalMinutes, 20);
+  assert.equal(t.minMessages, 5);
+});

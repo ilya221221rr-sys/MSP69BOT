@@ -1,9 +1,12 @@
 'use strict';
 const { effectiveTimers } = require('./config');
 
-// Планировщик таймеров (Nightbot-style): таймер срабатывает, если прошло
-// intervalMinutes И в чате было не меньше minMessages сообщений с прошлого срабатывания,
-// И чат живой (были сообщения за последние 5 минут) — бот не постит рекламу в пустой чат.
+// Планировщик таймеров (Nightbot-style, как на скриншоте из панели Nightbot):
+// - onlineMinutes — интервал, когда стрим в эфире;
+// - offlineMinutes — интервал, когда стрим офлайн (0 = в офлайне не постить);
+// - chatLines — сколько строк чата должно пройти с прошлого срабатывания
+//   (0 = без условия; при >0 также требуем живой чат: последнее сообщение < 5 мин назад,
+//   чтобы не постить рекламу в пустую комнату).
 class TimerScheduler {
   constructor(getConfig, onFire, { now = () => Date.now() } = {}) {
     this.getConfig = getConfig;
@@ -14,11 +17,13 @@ class TimerScheduler {
 
   // messagesTotal — счётчик сообщений чата с момента старта бота (монотонный).
   // lastMessageAt — когда было последнее сообщение в чате (ms) или 0.
-  async tick({ messagesTotal = 0, lastMessageAt = 0 } = {}) {
+  // isLive — идёт ли стрим сейчас: true/false; null = неизвестно (нет Helix) → считаем онлайном.
+  async tick({ messagesTotal = 0, lastMessageAt = 0, isLive = null } = {}) {
     const cfg = this.getConfig();
     const timers = effectiveTimers(cfg);
     const now = this.now();
     const chatAlive = lastMessageAt > 0 && now - lastMessageAt <= 5 * 60 * 1000;
+    const offline = isLive === false;
     for (const timer of timers) {
       if (!timer.enabled) continue;
       let rt = this.runtime.get(timer.name);
@@ -27,10 +32,13 @@ class TimerScheduler {
         this.runtime.set(timer.name, rt);
         continue; // первый тик только инициализирует — не спамим сразу при старте
       }
-      const dueMs = timer.intervalMinutes * 60 * 1000;
-      if (now - rt.lastFiredAt < dueMs) continue;
-      if (!chatAlive) continue;
-      if (messagesTotal - rt.messagesAtLastFire < timer.minMessages) continue;
+      const intervalMinutes = offline ? timer.offlineMinutes : timer.onlineMinutes;
+      if (!intervalMinutes || intervalMinutes <= 0) continue; // в этом состоянии таймер не работает
+      if (now - rt.lastFiredAt < intervalMinutes * 60 * 1000) continue;
+      if (timer.chatLines > 0) {
+        if (!chatAlive) continue;
+        if (messagesTotal - rt.messagesAtLastFire < timer.chatLines) continue;
+      }
       const msg = timer.messages[rt.index % timer.messages.length];
       rt.index += 1;
       rt.lastFiredAt = now;
