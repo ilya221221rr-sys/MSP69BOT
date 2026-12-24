@@ -1,11 +1,11 @@
 {
   "name": "msp69bot",
   "version": "2.0.0",
-  "description": "Twitch chat bot for msp69: Helix moderation with strikes, anti-spam/raid, points & levels, custom commands, timers, giveaways/polls, Supabase sync",
+  "description": "Twitch chat bot for msp69: Helix moderation with strikes, anti-spam/raid, custom commands, timers, giveaways/polls, Supabase sync",
   "main": "bot.js",
   "scripts": {
     "start": "node bot.js",
-    "test": "node --test test/normalize.test.js test/moderation.test.js test/points.test.js test/commands.test.js test/config.test.js test/ai.test.js test/timers.test.js test/streamelements.test.js",
+    "test": "node --test test/normalize.test.js test/moderation.test.js test/commands.test.js test/config.test.js test/ai.test.js test/timers.test.js test/streamelements.test.js",
     "simulate": "node simulate.js"
   },
   "dependencies": {

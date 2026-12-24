@@ -2,9 +2,9 @@
 const fs = require('fs');
 const path = require('path');
 
-// Локальное состояние бота (очки, страйки, счётчики, встреченные зрители).
+// Локальное состояние бота (страйки, счётчики команд, встреченные зрители).
 // Работает без Supabase; с Supabase синхронизируется через bot_state.
-// Формат: {version, savedAt, users, strikes, counters, greeted}
+// Формат: {version, savedAt, users (legacy, не используется), strikes, counters, greeted}
 function defaultState() {
   return { version: 1, savedAt: null, users: {}, strikes: {}, counters: {}, greeted: {} };
 }
@@ -31,7 +31,7 @@ class StateStore {
 
   replace(data) {
     // Мутируем существующий объект, чтобы внешние ссылки (state у бота,
-    // PointsStore.users, engine.strikes) оставались валидными.
+    // engine.strikes) оставались валидными.
     const merged = { ...defaultState(), ...data, users: data.users || {}, strikes: data.strikes || {}, counters: data.counters || {}, greeted: data.greeted || {} };
     for (const k of Object.keys(this.data)) delete this.data[k];
     Object.assign(this.data, merged);

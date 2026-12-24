@@ -7,7 +7,6 @@ const tmi = require('tmi.js');
 const { createLogger } = require('./lib/logger');
 const { loadConfigFile, saveConfigFile, mergeConfig, effectiveTimers } = require('./lib/config');
 const { ModerationEngine } = require('./lib/moderation');
-const { PointsStore } = require('./lib/points');
 const { buildCommandIndex, canUse, Cooldowns, substituteVariables, formatUptime, normalizeCmdName } = require('./lib/commands');
 const { HelixClient } = require('./lib/helix');
 const { SupabaseSync } = require('./lib/supabase');
@@ -40,7 +39,6 @@ function persistConfig({ sync = true } = {}) {
 // ---------- Состояние (очки/страйки/счётчики) ----------
 const store = new StateStore(STATE_PATH, { debounceMs: 3000 });
 const state = store.data;
-const points = new PointsStore(state.users);
 const engine = new ModerationEngine(getConfig);
 engine.setStrikes(state.strikes);
 
@@ -101,7 +99,6 @@ function say(channel, message) {
 const startedAt = Date.now();
 const recentMessages = new Map(); // channel -> [{id, username}]
 const channelInfo = new Map(); // channel -> {title, game, startedAt, viewerCount}
-const activeChatters = new Set(); // для начисления очков за минуту
 let totalMessages = 0;
 let lastMessageAt = 0;
 let shieldUntil = 0; // антирейд-щит активен до...
@@ -114,12 +111,11 @@ function giveawaySettings() {
   const g = cfg.giveaway || {};
   return {
     enabled: g.enabled !== false && cfg.features?.giveaway !== false,
-    rewardPoints: Math.max(0, Number(g.rewardPoints) || Number(cfg.points?.giveawayReward) || 500),
     announceEveryMinutes: Math.max(0, Number(g.announceEveryMinutes) || 0),
-    startMessage: g.startMessage || '🎁 РОЗЫГРЫШ! Приз: $(prize). Напишите !join, чтобы участвовать!',
+    startMessage: g.startMessage || '🎁 РОЗЫГРЫШ! Приз: $(prize). Чтобы участвовать, напишите !коч в чат!',
     joinMessage: g.joinMessage || '',
     syncMessage: g.syncMessage || '',
-    winnerMessage: g.winnerMessage || '🎉 Победитель розыгрыша $(prize) — @$(winner)! Участников: $(count).',
+    winnerMessage: g.winnerMessage || '🎉 Победитель розыгрыша $(prize) — @$(winner)! Участников: $(count). Поздравляем! 🏆',
     noParticipantsMessage: g.noParticipantsMessage || '🎁 Розыгрыш завершён: участников не было.',
   };
 }
@@ -133,7 +129,6 @@ function giveawaySay(template, extra = {}) {
     username: extra.user || '', displayName: extra.user || '', channel: String(channelName).replace(/^#/, ''),
     touser: '', count: giveaway ? giveaway.participants.size : (extra.count || 0),
     prize: extra.prize || giveaway?.prize || '', winner: extra.winner || '',
-    reward: extra.reward ?? settings.rewardPoints,
   };
   return say(channelName, substituteVariables(template, ctx));
 }
@@ -162,7 +157,6 @@ function maybeAnnounceGiveaway() {
   }
 }
 let poll = null; // {question, options[], votes:Map}
-const gambleCooldowns = new Cooldowns();
 const builtinCooldowns = new Cooldowns();
 
 function isModOrBroadcaster(tags) {
@@ -290,14 +284,10 @@ function uptimeSecondsFor(channel) {
 
 function commandContext(channel, tags, username, displayName, touser) {
   const login = String(username).toLowerCase();
-  const u = points.peek(login);
   const info = channelInfo.get(channel);
   return {
     username: login, displayName: displayName || login, channel: channel.replace(/^#/, ''),
     touser: touser || '', count: 0,
-    points: u ? u.balance : 0,
-    totalPoints: u ? u.total : 0,
-    rank: points.rank(login),
     uptimeSeconds: uptimeSecondsFor(channel),
     game: info?.game || '', title: info?.title || '',
   };
@@ -333,8 +323,6 @@ async function initStateFromSupabase() {
   const localEmpty = !Object.keys(state.users || {}).length && !Object.keys(state.strikes || {}).length;
   if (remoteAt > localAt || localEmpty) {
     store.replace(row.state);
-    // перепривязываем живые ссылки (PointsStore и движок держат те же объекты)
-    points.users = state.users;
     engine.setStrikes(state.strikes);
     logger.info('Состояние (очки/страйки) загружено из Supabase');
   }
@@ -543,25 +531,6 @@ async function handleModBuiltin(channel, tags, username, displayName, cmd, args,
     if (target) await say(channel, `📣 Загляните на канал @${target}: https://twitch.tv/${target} — поддержите стримера!`);
     return true;
   }
-  if (cmd === '!addpoints' && args.length >= 2) {
-    const target = parseUserArg(args);
-    const amt = Math.trunc(Number(args[1]) || 0);
-    if (target && amt) {
-      points.add(target, amt, { earn: amt > 0 });
-      store.markDirty();
-      await say(channel, `@${displayName}, начислено ${amt} ${cfg.points.currencyName} пользователю ${target}.`);
-    }
-    return true;
-  }
-  if (cmd === '!setpoints' && args.length >= 2) {
-    const target = parseUserArg(args);
-    const amt = Math.max(0, Math.trunc(Number(args[1]) || 0));
-    const u = points.get(target);
-    u.balance = amt;
-    store.markDirty();
-    await say(channel, `@${displayName}, баланс ${target} установлен в ${amt}.`);
-    return true;
-  }
   if (cmd === '!timer' && args.length) {
     const sub = args[0].toLowerCase();
     if (sub === 'run' && args[1]) {
@@ -576,14 +545,15 @@ async function handleModBuiltin(channel, tags, username, displayName, cmd, args,
     }
     return true;
   }
-  if (cmd === '!giveaway' && giveawaySettings().enabled && args.length) {
-    const sub = args[0].toLowerCase();
+  if ((cmd === '!giveaway' || cmd === '!коч') && giveawaySettings().enabled) {
+    const sub = (args[0] || '').toLowerCase();
     const settings = giveawaySettings();
-    if (sub === 'start') {
-      const prize = args.slice(1).join(' ') || 'приз';
+    // Старт: !giveaway start <приз> или просто !коч <приз> (модератор)
+    if (sub === 'start' || (cmd === '!коч' && args.length && sub !== 'end' && sub !== 'stop' && sub !== 'cancel')) {
+      const prize = (sub === 'start' ? args.slice(1) : args).join(' ') || 'приз';
       giveaway = { prize, participants: new Set(), channel, lastAnnounceAt: Date.now() };
       await giveawaySay(settings.startMessage, { channel, user: displayName });
-      logger.mod(`[${channel}] ${username} запустил розыгрыш: ${prize}`);
+      logger.mod(`[${channel}] ${username} запустил розыгрыш (!коч): ${prize}`);
       return true;
     }
     if (sub === 'end') {
@@ -597,13 +567,19 @@ async function handleModBuiltin(channel, tags, username, displayName, cmd, args,
         return true;
       }
       const winner = parts[Math.floor(Math.random() * parts.length)];
-      const reward = settings.rewardPoints;
-      if (cfg.points.enabled && reward > 0) { points.add(winner, reward, { earn: true }); store.markDirty(); }
-      await giveawaySay(settings.winnerMessage, { channel: endedChannel, user: displayName, winner, prize: prizeName, count: parts.length, reward });
+      await giveawaySay(settings.winnerMessage, { channel: endedChannel, user: displayName, winner, prize: prizeName, count: parts.length });
       logger.mod(`[${channel}] Розыгрыш "${prizeName}": победитель ${winner} из ${parts.length}`);
       return true;
     }
-    if (sub === 'join') {
+    if (sub === 'stop' || sub === 'cancel') {
+      if (!giveaway) { await say(channel, `@${displayName}, розыгрыш не активен.`); return true; }
+      const prizeName = giveaway.prize;
+      giveaway = null;
+      await say(channel, `🛑 Розыгрыш «${prizeName}» отменён.`);
+      logger.mod(`[${channel}] ${username} отменил розыгрыш: ${prizeName}`);
+      return true;
+    }
+    if (sub === 'join' || (cmd === '!коч' && !args.length)) {
       if (!giveaway) { await say(channel, `@${displayName}, розыгрыш сейчас не идёт.`); return true; }
       await joinGiveaway(channel, login, displayName);
       return true;
@@ -639,67 +615,13 @@ async function handleModBuiltin(channel, tags, username, displayName, cmd, args,
 }
 
 const PUBLIC_BUILTINS = new Set([
-  '!points', '!balance', '!coins', '!rank', '!top5', '!top', '!give', '!gamble',
-  '!uptime', '!8ball', '!dice', '!join', '!vote', '!followage', '!subage',
+  '!uptime', '!8ball', '!dice', '!join', '!коч', '!vote', '!followage', '!subage',
 ]);
 
 async function handlePublicBuiltin(channel, tags, username, displayName, cmd, args) {
   const cfg = getConfig();
   const login = String(username).toLowerCase();
-  const currency = cfg.points.currencyName || 'очков';
-  const u = () => points.get(login);
 
-  if (cmd === '!points' || cmd === '!balance' || cmd === '!coins') {
-    const target = parseUserArg(args) || login;
-    const bal = points.balance(target);
-    const lvl = (() => { const p = points.peek(target); return p ? Math.floor(Math.sqrt(p.total / 100)) : 0; })();
-    await say(channel, `@${displayName}, у ${target === login ? 'вас' : target} ${bal} ${currency} (уровень ${lvl}).`);
-    return true;
-  }
-  if (cmd === '!rank') {
-    const target = parseUserArg(args) || login;
-    const r = points.rank(target);
-    const p = points.peek(target);
-    await say(channel, r ? `@${displayName}, ${target}: место #${r} в топе, уровень ${p ? Math.floor(Math.sqrt(p.total / 100)) : 0}, сообщений: ${p ? p.messages : 0}.` : `@${displayName}, ${target} пока нет в статистике чата.`);
-    return true;
-  }
-  if (cmd === '!top5' || cmd === '!top') {
-    const top = points.top(5);
-    if (!top.length) { await say(channel, `@${displayName}, топ пока пуст.`); return true; }
-    const line = top.map((t, i) => `${i + 1}. ${t.name} — ${t.balance} ${currency}`).join(' | ');
-    await say(channel, `🏆 Топ зрителей: ${line}`);
-    return true;
-  }
-  if (cmd === '!give') {
-    if (!cfg.points.enabled) { await say(channel, `@${displayName}, очки отключены.`); return true; }
-    const target = parseUserArg(args);
-    const amt = Math.trunc(Number(args[1]) || 0);
-    if (!target || !amt) { await say(channel, `@${displayName}, формат: !give @пользователь <сумма>`); return true; }
-    const res = points.transfer(login, target, amt, cfg.points.transferTaxPercent || 0);
-    if (!res.ok) { await say(channel, `@${displayName}, ${res.error}`); return true; }
-    store.markDirty();
-    await say(channel, `@${displayName}, вы отправили ${res.received} ${currency} пользователю ${target}${res.fee ? ` (комиссия ${res.fee})` : ''}.`);
-    return true;
-  }
-  if (cmd === '!gamble') {
-    if (cfg.features?.gamble === false || !cfg.points.enabled) return true;
-    const cd = gambleCooldowns.check('!gamble', login, 5);
-    if (!cd.ok) return true;
-    gambleCooldowns.stamp('!gamble', login);
-    const amt = Math.trunc(Number(args[0]) || 0);
-    if (amt < 10) { await say(channel, `@${displayName}, минимальная ставка — 10 ${currency}.`); return true; }
-    if (points.balance(login) < amt) { await say(channel, `@${displayName}, недостаточно ${currency} на балансе.`); return true; }
-    points.add(login, -amt, { earn: false });
-    const win = Math.random() < 0.45;
-    if (win) {
-      points.add(login, amt * 2, { earn: true });
-      await say(channel, `🎲 @${displayName} поставил ${amt} и ВЫИГРАЛ ${amt * 2} ${currency}! Баланс: ${points.balance(login)}`);
-    } else {
-      await say(channel, `🎲 @${displayName} поставил ${amt} и проиграл. Баланс: ${points.balance(login)}`);
-    }
-    store.markDirty();
-    return true;
-  }
   if (cmd === '!uptime') {
     const info = channelInfo.get(channel);
     const up = uptimeSecondsFor(channel);
@@ -715,6 +637,12 @@ async function handlePublicBuiltin(channel, tags, username, displayName, cmd, ar
   if (cmd === '!dice') {
     const max = Math.min(1000, Math.max(2, Math.trunc(Number(args[0]) || 6)));
     await say(channel, `🎲 @${displayName} бросает кубик 1-${max}: ${1 + Math.floor(Math.random() * max)}`);
+    return true;
+  }
+  if (cmd === '!коч') {
+    if (!giveawaySettings().enabled) return true;
+    if (!giveaway) return true; // старт розыгрыша — только модераторы: !коч <приз>
+    await joinGiveaway(channel, login, displayName);
     return true;
   }
   if (cmd === '!join') {
@@ -767,7 +695,6 @@ client.on('message', async (channel, tags, message, self) => {
   lastMessageAt = now;
   rememberMessage(channel, tags.id, username);
   engine.track(username, trimmed);
-  points.touchMessage(username, displayName);
 
   try {
     // 1) Модерация: локальные фильтры + банворды
@@ -798,19 +725,12 @@ client.on('message', async (channel, tags, message, self) => {
       }).catch(() => {});
     }
 
-    // Очки за сообщение + активность для минутного начисления
-    if (cfg.points.enabled) {
-      if (cfg.points.perMessage > 0) points.add(username, cfg.points.perMessage, { earn: true });
-      activeChatters.add(username);
-    }
-
     // 3) Приветствие новичка
     if (cfg.welcome.enabled && trimmed && !trimmed.startsWith('!')) {
       const already = cfg.welcome.onlyFirstTime ? Boolean(state.greeted[username]) : sessionGreeted.has(username);
       if (!already) {
         state.greeted[username] = Date.now();
         sessionGreeted.add(username);
-        if (cfg.points.enabled && cfg.points.welcomeBonus > 0) points.add(username, cfg.points.welcomeBonus, { earn: true });
         const ctx = commandContext(channel, tags, username, displayName, '');
         await say(channel, substituteVariables(cfg.welcome.message, ctx));
         store.markDirty();
@@ -923,15 +843,6 @@ client.on('connected', async (address, port) => {
   intervalsStarted = true;
   setInterval(refreshChannelInfo, 120000);
 
-  // Начисление очков за минуту активным зрителям
-  setInterval(() => {
-    const cfg = getConfig();
-    if (cfg.points.enabled && cfg.points.perMinute > 0 && activeChatters.size) {
-      points.accrue([...activeChatters], cfg.points.perMinute);
-      store.markDirty();
-    }
-    activeChatters.clear();
-  }, 60000);
 
   // Таймеры: тикаем каждые 30 секунд
   setInterval(() => {

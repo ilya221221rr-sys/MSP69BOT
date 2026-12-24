@@ -41,7 +41,7 @@ const DEFAULT_CONFIG = {
     '!socials': 'TG: https://t.me/your_channel | Discord: https://discord.gg/your_server',
     '!discord': 'Наш Discord: https://discord.gg/your_server',
     '!ping': 'Бот msp69bot в сети и работает!',
-    '!help': 'Доступные команды: !tg, !socials, !discord, !ping, !points, !top5, !uptime',
+    '!help': 'Доступные команды: !tg, !socials, !discord, !ping, !uptime, !dice, !8ball, !followage, !warns, !коч'
   },
   commandSettings: {},
   defaultCommandCooldownSeconds: 5,
@@ -65,31 +65,21 @@ const DEFAULT_CONFIG = {
     antiSymbols: { enabled: true, minLength: 10, maxPercent: 40, action: 'warn' },
   },
   antiRaid: { enabled: true, joinBurst: 25, windowSeconds: 60, slowSeconds: 30 },
-  points: {
-    enabled: true,
-    currencyName: 'монет',
-    perMinute: 10,
-    perMessage: 1,
-    welcomeBonus: 100,
-    transferTaxPercent: 0,
-    giveawayReward: 500,
-  },
   welcome: {
     enabled: true,
     onlyFirstTime: true,
     message: 'Добро пожаловать на стрим, $(user)! 👋',
   },
-  features: { giveaway: true, poll: true, gamble: true },
+  features: { giveaway: true, poll: true },
   // Розыгрыш: сообщения синхронизируются с чатом. Переменные: $(prize) $(count) $(user) $(winner) $(reward)
   giveaway: {
     enabled: true,
-    rewardPoints: 500,
     announceEveryMinutes: 3,
-    startMessage: '🎁 РОЗЫГРЫШ! Приз: $(prize). Напишите !join, чтобы участвовать! Победитель получит $(reward) монет!',
+    startMessage: '🎁 РОЗЫГРЫШ! Приз: $(prize). Чтобы участвовать, напишите !коч в чат!',
     joinMessage: '@$(user), вы участвуете в розыгрыше «$(prize)»! Всего участников: $(count). Удачи! 🍀',
-    syncMessage: '🎁 Розыгрыш «$(prize)» ещё идёт! Участников уже: $(count). Чтобы участвовать, напишите !join в чат!',
-    winnerMessage: '🎉 Победитель розыгрыша «$(prize)» — @$(winner)! Участников было: $(count). Приз и $(reward) монет у его обладателя!',
-    noParticipantsMessage: '🎁 Розыгрыш «$(prize)» завершён: участников не было. В следующий раз обязательно поучаствуйте — просто напишите !join!',
+    syncMessage: '🎁 Розыгрыш «$(prize)» ещё идёт! Участников уже: $(count). Чтобы участвовать, напишите !коч в чат!',
+    winnerMessage: '🎉 Победитель розыгрыша «$(prize)» — @$(winner)! Участников было: $(count). Поздравляем! 🏆',
+    noParticipantsMessage: '🎁 Розыгрыш «$(prize)» завершён: участников не было. В следующий раз напишите !коч, чтобы участвовать!',
   },
 };
 
@@ -152,17 +142,17 @@ function mergeConfig(raw) {
   cfg.defaultCommandCooldownSeconds = Math.max(0, Number(cfg.defaultCommandCooldownSeconds) || 0);
   if (!isPlainObject(cfg.commandSettings)) cfg.commandSettings = {};
   if (!isPlainObject(cfg.moderation)) cfg.moderation = JSON.parse(JSON.stringify(DEFAULT_CONFIG.moderation));
-  if (!isPlainObject(cfg.points)) cfg.points = JSON.parse(JSON.stringify(DEFAULT_CONFIG.points));
   if (!isPlainObject(cfg.welcome)) cfg.welcome = JSON.parse(JSON.stringify(DEFAULT_CONFIG.welcome));
   if (!isPlainObject(cfg.antiRaid)) cfg.antiRaid = JSON.parse(JSON.stringify(DEFAULT_CONFIG.antiRaid));
-  if (!isPlainObject(cfg.features)) cfg.features = { giveaway: true, poll: true, gamble: true };
+  if (!isPlainObject(cfg.features)) cfg.features = { giveaway: true, poll: true };
   if (!isPlainObject(cfg.giveaway)) cfg.giveaway = JSON.parse(JSON.stringify(DEFAULT_CONFIG.giveaway));
   if (raw && isPlainObject(raw.features) && typeof raw.features.giveaway === 'boolean') {
     cfg.giveaway.enabled = raw.features.giveaway;
   } else if (raw && isPlainObject(raw.giveaway) && typeof raw.giveaway.enabled === 'boolean') {
     cfg.features.giveaway = raw.giveaway.enabled;
   }
-  cfg.giveaway.rewardPoints = Math.max(0, Number(cfg.giveaway.rewardPoints) || 0);
+  delete cfg.points; // баллов больше нет — секция вырезана
+  delete cfg.features.gamble;
   cfg.giveaway.announceEveryMinutes = Math.max(0, Number(cfg.giveaway.announceEveryMinutes) || 0);
   cfg.exemptUsers = (Array.isArray(cfg.exemptUsers) ? cfg.exemptUsers : []).map((u) => String(u).toLowerCase().trim()).filter(Boolean);
   cfg.version = 2;

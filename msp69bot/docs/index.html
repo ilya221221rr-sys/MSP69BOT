@@ -118,7 +118,7 @@
         <button class="nav-btn" data-tab="commands">💬 Команды</button>
         <button class="nav-btn" data-tab="moderation">🛡️ Модерация</button>
         <button class="nav-btn" data-tab="timers">⏱️ Таймеры</button>
-        <button class="nav-btn" data-tab="points">🪙 Очки и розыгрыши</button>
+        <button class="nav-btn" data-tab="points">🎁 Розыгрыш</button>
         <button class="nav-btn" data-tab="import">⚡ StreamElements</button>
         <button class="nav-btn" data-tab="export">📥 config.json</button>
         <div class="sync-status">
@@ -153,7 +153,6 @@
             <div class="switch-row"><div><strong>ИИ-модерация (OpenRouter)</strong><small>Только серьёзные Twitch-банворды, обычный мат пропускается</small></div><input type="checkbox" id="aiEnabled" /></div>
             <div class="switch-row"><div><strong>Локальная модерация</strong><small>Банворды (с защитой от обходов), антиспам, антикапс, ссылки, повторы</small></div><input type="checkbox" id="modEnabled" /></div>
             <div class="switch-row"><div><strong>Система страйков</strong><small>1-е нарушение — предупреждение, далее таймауты, потом финальное наказание</small></div><input type="checkbox" id="strikeSystem" /></div>
-            <div class="switch-row"><div><strong>Очки и уровни</strong><small>Валюта чата: !points, !top5, !give, !gamble, розыгрыши</small></div><input type="checkbox" id="pointsEnabled" /></div>
             <div class="switch-row"><div><strong>Приветствие новичков</strong><small>Сообщение + бонусные очки первому сообщению зрителя</small></div><input type="checkbox" id="welcomeEnabled" /></div>
             <div class="switch-row"><div><strong>Антирейд</strong><small>Всплеск заходов/рейд → щит + slowmode на 5 минут</small></div><input type="checkbox" id="antiRaidEnabled" /></div>
             <div class="switch-row"><div><strong>Не трогать модераторов и стримера</strong><small>Модераторы и владелец канала освобождаются от проверок</small></div><input type="checkbox" id="exemptMods" /></div>
@@ -177,7 +176,7 @@
         <section class="tab" id="tab-commands">
           <div class="card">
             <h2>Добавить / обновить команду</h2>
-            <p class="hint">Нажмите ✏️ или на сам текст команды в таблице, чтобы изменить её прямо на месте (текст, кулдаун, уровень доступа, включена/выключена). Переменные в ответе: <code>$(user)</code> <code>$(touser)</code> <code>$(count)</code> <code>$(points)</code> <code>$(level)</code> <code>$(rank)</code> <code>$(uptime)</code> <code>$(game)</code> <code>$(title)</code> <code>$(random:1:100)</code>. Встроенные команды бота (!points, !top5, !give, !gamble, !uptime, !dice, !8ball, !rank, !join, !vote, !followage и модерские !warn/!timeout/!ban/!purge/!slow/!permit/!shield/!so/!giveaway/!poll) работают всегда и не требуют записи здесь.</p>
+            <p class="hint">Нажмите ✏️ или на сам текст команды в таблице, чтобы изменить её прямо на месте (текст, кулдаун, уровень доступа, включена/выключена). Переменные в ответе: <code>$(user)</code> <code>$(touser)</code> <code>$(count)</code> <code>$(uptime)</code> <code>$(game)</code> <code>$(title)</code> <code>$(random:1:100)</code>. Встроенные команды бота (!uptime, !dice, !8ball, !rank, !join, !vote, !followage и модерские !warn/!timeout/!ban/!purge/!slow/!permit/!shield/!so/!giveaway/!poll) работают всегда и не требуют записи здесь.</p>
             <div class="row">
               <input type="text" id="cmdName" placeholder="!tg" style="max-width:150px" />
               <input type="text" id="cmdText" placeholder="Текст ответа бота..." />
@@ -294,44 +293,24 @@
 
         <section class="tab" id="tab-points">
           <div class="card">
-            <h2>Валюта чата (очки)</h2>
-            <div class="grid-3">
-              <label class="field"><span>Название валюты</span><input type="text" id="currencyName" /></label>
-              <label class="field"><span>За сообщение (+)</span><input type="number" id="perMessage" min="0" max="1000" /></label>
-              <label class="field"><span>В минуту активным (+)</span><input type="number" id="perMinute" min="0" max="10000" /></label>
-              <label class="field"><span>Бонус новичку (+)</span><input type="number" id="welcomeBonus" min="0" max="100000" /></label>
-              <label class="field"><span>Комиссия !give (%)</span><input type="number" id="transferTax" min="0" max="50" /></label>
-              <label class="field"><span>Награда розыгрыша (+)</span><input type="number" id="giveawayReward" min="0" max="1000000" /></label>
-            </div>
-            <p class="hint">Уровни считаются от всего заработанного: уровень 1 — со 100 очков, 2 — с 400, 3 — с 900 (корень квадратный). Команды: <code>!points</code> <code>!rank</code> <code>!top5</code> <code>!give @user сумма</code> <code>!gamble сумма</code>. Модераторы: <code>!addpoints</code> <code>!setpoints</code>.</p>
-            <label class="field"><span>Текст приветствия новичка (переменная: $(user))</span><input type="text" id="welcomeMessage" /></label>
-            <div class="switch-row"><div><strong>Приветствовать только один раз</strong><small>Выкл = один раз за сессию бота</small></div><input type="checkbox" id="welcomeOnlyFirst" /></div>
-          </div>
-          <div class="card">
-            <h2>Мини-игры и активности</h2>
-            <div class="switch-row"><div><strong>Розыгрыши (!giveaway, !join)</strong><small>Модератор: !giveaway start &lt;приз&gt; / !giveaway end</small></div><input type="checkbox" id="featGiveaway" /></div>
-            <div class="switch-row"><div><strong>Опросы (!poll, !vote)</strong><small>!poll вопрос | вариант1 | вариант2, голос: !vote 1</small></div><input type="checkbox" id="featPoll" /></div>
-            <div class="switch-row"><div><strong>Азартная игра (!gamble)</strong><small>Ставка от 10, шанс выигрыша 45% (×2)</small></div><input type="checkbox" id="featGamble" /></div>
-          </div>
-          <div class="card">
-            <h2>🎁 Розыгрыш: сообщения в чат</h2>
-            <p class="hint">Команды: <code>!giveaway start &lt;приз&gt;</code> (модератор) → зрители пишут <code>!join</code> → <code>!giveaway end</code>. Бот сам синхронизируется с чатом: объявляет старт, периодически напоминает с текущим числом участников, подтверждает участие и называет победителя. Переменные: <code>$(prize)</code> <code>$(count)</code> <code>$(user)</code> <code>$(winner)</code> <code>$(reward)</code>. Пустой шаблон подтверждения = без лишнего спама в чат.</p>
-            <div class="switch-row"><div><strong>Розыгрыши включены</strong><small>Выключает !giveaway и !join полностью</small></div><input type="checkbox" id="gaEnabled" /></div>
-            <div class="grid-2" style="margin-top:12px">
-              <label class="field"><span>Награда победителю (очков, дублирует поле выше)</span><input type="number" id="gaReward" min="0" max="1000000" /></label>
-              <label class="field"><span>Объявлять в чат каждые (минут, 0 = только старт/финал)</span><input type="number" id="gaAnnounceEvery" min="0" max="120" /></label>
-            </div>
+            <h2>🎁 Розыгрыш по !коч (без баллов)</h2>
+            <p class="hint">Модератор запускает розыгрыш командой <code>!коч &lt;приз&gt;</code>, зрители участвуют, написав <code>!коч</code> в чат. Итог — <code>!коч end</code>, отмена — <code>!коч stop</code>. Алиасы: <code>!giveaway start/end</code> и <code>!join</code>. Бот сам синхронизируется с чатом: объявляет старт, периодически напоминает с текущим числом участников, подтверждает участие и называет победителя. Переменные: <code>$(prize)</code> <code>$(count)</code> <code>$(user)</code> <code>$(winner)</code>. Пустой шаблон подтверждения = без лишнего спама в чат.</p>
+            <div class="switch-row"><div><strong>Розыгрыши включены</strong><small>Выключает !коч и !giveaway полностью</small></div><input type="checkbox" id="gaEnabled" /></div>
+            <label class="field" style="margin-top:12px"><span>Объявлять в чат каждые (минут, 0 = только старт/финал)</span><input type="number" id="gaAnnounceEvery" min="0" max="120" /></label>
             <label class="field"><span>Сообщение старта</span><input type="text" id="gaStart" /></label>
             <label class="field"><span>Подтверждение участия (по новому участнику)</span><input type="text" id="gaJoin" /></label>
-            <label class="field"><span>Периодический синхрон (число участников + призыв !join)</span><input type="text" id="gaSync" /></label>
+            <label class="field"><span>Периодический синхрон (число участников + призыв !коч)</span><input type="text" id="gaSync" /></label>
             <label class="field"><span>Сообщение победителя</span><input type="text" id="gaWinner" /></label>
             <label class="field"><span>Сообщение, если участников не было</span><input type="text" id="gaNoParticipants" /></label>
           </div>
           <div class="card">
-            <h2>Топ зрителей (из Supabase)</h2>
-            <p class="hint">Живые данные бота из таблицы <code>bot_state</code> — обновляются ботом каждую минуту.</p>
-            <button class="btn btn-secondary" id="loadTopBtn">Загрузить топ-10</button>
-            <div id="topView" style="margin-top:8px;color:var(--muted);font-size:13px">Нажмите кнопку выше.</div>
+            <h2>Активности</h2>
+            <div class="switch-row"><div><strong>Опросы (!poll, !vote)</strong><small>!poll вопрос | вариант1 | вариант2, голос: !vote 1</small></div><input type="checkbox" id="featPoll" /></div>
+          </div>
+          <div class="card">
+            <h2>Приветствие новичков</h2>
+            <label class="field"><span>Текст приветствия (переменная: $(user))</span><input type="text" id="welcomeMessage" /></label>
+            <div class="switch-row"><div><strong>Приветствовать только один раз</strong><small>Выкл = один раз за сессию бота</small></div><input type="checkbox" id="welcomeOnlyFirst" /></div>
           </div>
         </section>
 
@@ -360,8 +339,8 @@
           <div class="card">
             <h2>Справка по командам бота</h2>
             <p class="hint" style="line-height:1.7">
-              <strong>Всем:</strong> !points, !rank, !top5, !give, !gamble, !dice, !8ball, !uptime, !followage, !warns, !join, !vote<br>
-              <strong>Модераторам:</strong> !warn @user, !timeout @user [сек], !ban, !unban, !purge N, !slow N / !slowoff, !permit @user, !shield on/off, !clearwarns, !so @user, !addpoints, !setpoints, !addban, !delban, !addcmd, !delcmd, !ad on/off, !ai on/off, !timer run/list, !giveaway start/end, !poll ... | ... | ...
+              <strong>Всем:</strong> !uptime, !dice, !8ball, !followage, !warns, !коч (участие в розыгрыше), !vote<br>
+              <strong>Модераторам:</strong> !warn @user, !timeout @user [сек], !ban, !unban, !purge N, !slow N / !slowoff, !permit @user, !shield on/off, !clearwarns, !so @user, !addban, !delban, !addcmd, !delcmd, !ad on/off, !ai on/off, !timer run/list, !коч &lt;приз&gt; (старт розыгрыша), !коч end (итог), !коч stop (отмена), !poll ... | ... | ...
             </p>
           </div>
         </section>
@@ -403,7 +382,7 @@
         "!socials": "TG: https://t.me/your_channel | Discord: https://discord.gg/your_server",
         "!discord": "Наш Discord: https://discord.gg/your_server",
         "!ping": "Бот msp69bot в сети и работает! $(uptime)",
-        "!help": "Доступные команды: !tg, !socials, !discord, !ping, !points, !top5, !uptime, !rank, !give, !dice, !8ball"
+        "!help": "Доступные команды: !tg, !socials, !discord, !ping, !uptime, !dice, !8ball, !followage, !warns, !коч"
       },
       commandSettings: {}, defaultCommandCooldownSeconds: 5,
       moderation: {
@@ -417,16 +396,15 @@
         antiSymbols: { enabled: true, minLength: 10, maxPercent: 40, action: "warn" }
       },
       antiRaid: { enabled: true, joinBurst: 25, windowSeconds: 60, slowSeconds: 30 },
-      points: { enabled: true, currencyName: "монет", perMinute: 10, perMessage: 1, welcomeBonus: 100, transferTaxPercent: 0, giveawayReward: 500 },
       welcome: { enabled: true, onlyFirstTime: true, message: "Добро пожаловать на стрим, $(user)! 👋" },
-      features: { giveaway: true, poll: true, gamble: true },
+      features: { giveaway: true, poll: true },
       giveaway: {
-        enabled: true, rewardPoints: 500, announceEveryMinutes: 3,
-        startMessage: "🎁 РОЗЫГРЫШ! Приз: $(prize). Напишите !join, чтобы участвовать! Победитель получит $(reward) монет!",
+        enabled: true, announceEveryMinutes: 3,
+        startMessage: "🎁 РОЗЫГРЫШ! Приз: $(prize). Чтобы участвовать, напишите !коч в чат!",
         joinMessage: "@$(user), вы участвуете в розыгрыше «$(prize)»! Всего участников: $(count). Удачи! 🍀",
-        syncMessage: "🎁 Розыгрыш «$(prize)» ещё идёт! Участников уже: $(count). Чтобы участвовать, напишите !join в чат!",
-        winnerMessage: "🎉 Победитель розыгрыша «$(prize)» — @$(winner)! Участников было: $(count). Приз и $(reward) монет у его обладателя!",
-        noParticipantsMessage: "🎁 Розыгрыш «$(prize)» завершён: участников не было. В следующий раз обязательно поучаствуйте — просто напишите !join!"
+        syncMessage: "🎁 Розыгрыш «$(prize)» ещё идёт! Участников уже: $(count). Чтобы участвовать, напишите !коч в чат!",
+        winnerMessage: "🎉 Победитель розыгрыша «$(prize)» — @$(winner)! Участников было: $(count). Поздравляем! 🏆",
+        noParticipantsMessage: "🎁 Розыгрыш «$(prize)» завершён: участников не было. В следующий раз обязательно поучаствуйте — напишите !коч, чтобы участвовать!"
       }
     };
 
@@ -551,7 +529,7 @@
     document.getElementById("logoutBtn").addEventListener("click", () => { sessionStorage.removeItem(AUTH_KEY); location.reload(); });
     document.getElementById("pullBtn").addEventListener("click", () => pullFromSupabase(false));
 
-    const titles = { dashboard: "Обзор", commands: "Команды", moderation: "Модерация и банворды", timers: "Таймеры", points: "Очки и розыгрыши", import: "Импорт из StreamElements", export: "config.json и справка" };
+    const titles = { dashboard: "Обзор", commands: "Команды", moderation: "Модерация и банворды", timers: "Таймеры", points: "Розыгрыш", import: "Импорт из StreamElements", export: "config.json и справка" };
     document.querySelectorAll(".nav-btn[data-tab]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const tab = btn.dataset.tab;
@@ -560,7 +538,6 @@
         document.querySelectorAll(".tab").forEach((t) => t.classList.remove("active"));
         document.getElementById("tab-" + tab).classList.add("active");
         document.getElementById("pageTitle").textContent = titles[tab] || tab;
-        if (tab === "points") loadTopView();
       });
     });
 
@@ -578,7 +555,6 @@
     bindCheck("aiEnabled", null, (v) => (config.aiEnabled = v));
     bindCheck("modEnabled", null, (v) => (config.moderation.enabled = v));
     bindCheck("strikeSystem", null, (v) => (config.moderation.strikeSystem = v));
-    bindCheck("pointsEnabled", null, (v) => (config.points.enabled = v));
     bindCheck("welcomeEnabled", null, (v) => (config.welcome.enabled = v));
     bindCheck("antiRaidEnabled", null, (v) => (config.antiRaid.enabled = v));
     bindCheck("antiRaidEnabled2", null, (v) => (config.antiRaid.enabled = v));
@@ -594,14 +570,11 @@
     bindCheck("antiLinksExemptSubs", null, (v) => (config.moderation.antiLinks.exemptSubs = v));
     bindCheck("welcomeOnlyFirst", null, (v) => (config.welcome.onlyFirstTime = v));
     bindCheck("featPoll", null, (v) => (config.features.poll = v));
-    bindCheck("featGamble", null, (v) => (config.features.gamble = v));
-    bindCheck("featGiveaway", null, (v) => { config.features.giveaway = v; config.giveaway.enabled = v; });
     // gaEnabled и featGiveaway — один флаг с двух сторон, держим в синхроне
     document.getElementById("gaEnabled").addEventListener("change", (e) => {
       config.giveaway.enabled = e.target.checked; config.features.giveaway = e.target.checked;
       saveConfig("Розыгрыши " + (e.target.checked ? "включены" : "выключены"));
     });
-    bindNum("gaReward", null, (v) => { config.giveaway.rewardPoints = Math.max(0, v); config.points.giveawayReward = Math.max(0, v); });
     bindNum("gaAnnounceEvery", null, (v) => (config.giveaway.announceEveryMinutes = Math.max(0, v)));
     bindText("gaStart", (v) => (config.giveaway.startMessage = v));
     bindText("gaJoin", (v) => (config.giveaway.joinMessage = v));
@@ -631,15 +604,9 @@
     bindNum("antiSymbolsMaxPct", null, (v) => (config.moderation.antiSymbols.maxPercent = Math.max(1, v)));
     bindNum("raidBurst", null, (v) => (config.antiRaid.joinBurst = Math.max(1, v)));
     bindNum("raidSlow", null, (v) => (config.antiRaid.slowSeconds = Math.max(0, v)));
-    bindNum("perMessage", null, (v) => (config.points.perMessage = Math.max(0, v)));
-    bindNum("perMinute", null, (v) => (config.points.perMinute = Math.max(0, v)));
-    bindNum("welcomeBonus", null, (v) => (config.points.welcomeBonus = Math.max(0, v)));
-    bindNum("transferTax", null, (v) => (config.points.transferTaxPercent = Math.max(0, v)));
-    bindNum("giveawayReward", null, (v) => { config.points.giveawayReward = Math.max(0, v); config.giveaway.rewardPoints = Math.max(0, v); });
 
     bindText("banReason", (v) => (config.banReason = v));
     bindText("warnMessage", (v) => (config.moderation.warnMessage = v));
-    bindText("currencyName", (v) => (config.points.currencyName = v));
     bindText("welcomeMessage", (v) => (config.welcome.message = v));
     document.getElementById("exemptUsersInput").addEventListener("change", (e) => {
       config.exemptUsers = e.target.value.split(/\r?\n/).map((s) => s.trim().toLowerCase()).filter(Boolean);
@@ -755,26 +722,6 @@
       editingTimerIndex = null;
       saveConfig("Таймер добавлен");
     });
-
-    // Топ зрителей из bot_state
-    async function loadTopView() {
-      const el = document.getElementById("topView");
-      el.textContent = "Загрузка из Supabase…";
-      try {
-        const res = await fetch(`${SUPABASE_URL}/rest/v1/bot_state?id=eq.${encodeURIComponent(SUPABASE_ROW_ID)}&select=state,updated_at`, {
-          headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` },
-        });
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        const rows = await res.json();
-        const users = rows && rows[0] && rows[0].state && rows[0].state.users;
-        if (!users || !Object.keys(users).length) { el.textContent = "Данных пока нет — бот ещё не запущен или очки не начислялись."; return; }
-        const top = Object.values(users).sort((a, b) => b.balance - a.balance).slice(0, 10);
-        const body = top.map((u, i) => `<tr><td>${i + 1}</td><td>${escapeHtml(u.name || "?")}</td><td>${u.balance}</td><td>${u.messages || 0}</td></tr>`).join("");
-        el.innerHTML = `<table><thead><tr><th>#</th><th>Зритель</th><th>Баланс</th><th>Сообщений</th></tr></thead><tbody>${body}</tbody></table><div style="margin-top:8px">Обновлено: ${new Date(rows[0].updated_at).toLocaleString("ru-RU")}</div>`;
-      } catch (e) { el.textContent = "Ошибка: " + e.message; }
-    }
-    document.getElementById("loadTopBtn").addEventListener("click", loadTopView);
-    function escapeHtml(s) { return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
 
     // Импорт из StreamElements: команды и КАЖДЫЙ таймер отдельно (с интервалами и линиями чата).
     // Нормализация та же, что в боте (lib/streamelements.js): interval у SE — в секундах.
@@ -902,7 +849,6 @@
       set("aiEnabled", config.aiEnabled);
       set("modEnabled", config.moderation.enabled);
       set("strikeSystem", config.moderation.strikeSystem);
-      set("pointsEnabled", config.points.enabled);
       set("welcomeEnabled", config.welcome.enabled);
       set("antiRaidEnabled", config.antiRaid.enabled);
       set("antiRaidEnabled2", config.antiRaid.enabled);
@@ -915,9 +861,8 @@
       set("antiLinksEnabled", config.moderation.antiLinks.enabled);
       set("antiLinksExemptSubs", config.moderation.antiLinks.exemptSubs);
       set("welcomeOnlyFirst", config.welcome.onlyFirstTime);
-      set("featGiveaway", config.features.giveaway); set("featPoll", config.features.poll); set("featGamble", config.features.gamble);
+      set("featPoll", config.features.poll);
       set("gaEnabled", config.giveaway.enabled !== false && config.features.giveaway !== false);
-      setVal("gaReward", config.giveaway.rewardPoints ?? config.points.giveawayReward ?? 500);
       setVal("gaAnnounceEvery", config.giveaway.announceEveryMinutes ?? 3);
       setVal("gaStart", config.giveaway.startMessage || "");
       setVal("gaJoin", config.giveaway.joinMessage || "");
@@ -944,12 +889,6 @@
       setVal("antiSymbolsMaxPct", config.moderation.antiSymbols.maxPercent);
       setVal("raidBurst", config.antiRaid.joinBurst);
       setVal("raidSlow", config.antiRaid.slowSeconds);
-      setVal("currencyName", config.points.currencyName || "");
-      setVal("perMessage", config.points.perMessage);
-      setVal("perMinute", config.points.perMinute);
-      setVal("welcomeBonus", config.points.welcomeBonus);
-      setVal("transferTax", config.points.transferTaxPercent);
-      setVal("giveawayReward", config.points.giveawayReward);
       setVal("welcomeMessage", config.welcome.message || "");
       setVal("exemptUsersInput", (config.exemptUsers || []).join("\n"));
       setVal("allowDomainsInput", (config.moderation.antiLinks.allowDomains || []).join("\n"));
