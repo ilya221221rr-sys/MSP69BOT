@@ -1,13 +1,18 @@
 {
   "name": "msp69bot",
-  "version": "1.0.0",
-  "description": "Twitch chat bot for moderation (banwords), timed ads, custom commands, and file logging",
+  "version": "2.0.0",
+  "description": "Twitch chat bot for msp69: Helix moderation with strikes, anti-spam/raid, points & levels, custom commands, timers, giveaways/polls, Supabase sync",
   "main": "bot.js",
   "scripts": {
-    "start": "node bot.js"
+    "start": "node bot.js",
+    "test": "node --test test/normalize.test.js test/moderation.test.js test/points.test.js test/commands.test.js test/config.test.js test/ai.test.js test/timers.test.js",
+    "simulate": "node simulate.js"
   },
   "dependencies": {
     "dotenv": "^16.4.5",
     "tmi.js": "^1.8.5"
+  },
+  "engines": {
+    "node": ">=18"
   }
 }
